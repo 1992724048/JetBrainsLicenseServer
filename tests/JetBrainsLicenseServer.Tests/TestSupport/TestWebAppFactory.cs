@@ -15,11 +15,18 @@ public sealed class TestWebAppFactory : WebApplicationFactory<Program>
 
     public string ExternalRoot { get; }
 
+    public IDictionary<string, string> Settings { get; } = new Dictionary<string, string>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Storage:ExternalRoot", ExternalRoot);
         builder.UseSetting("Storage:SeedRoot", TempExternal.TestSeedDirectory);
         builder.UseSetting("Plugins:RefreshEnabled", "false");
+        builder.UseSetting("Logs:Enabled", "false");
+        foreach ((string key, string value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
     }
 
     protected override void Dispose(bool disposing)

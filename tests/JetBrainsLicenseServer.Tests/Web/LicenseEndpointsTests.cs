@@ -11,6 +11,7 @@ namespace JetBrainsLicenseServer.Tests.Web;
 public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
 {
     private const string TextContentType = "text/plain; charset=UTF-8";
+    private const string BadRequestContentType = "text/plain; charset=utf-8";
     private const string JsonContentType = "application/json; charset=utf-8";
 
     private readonly TestWebAppFactory _factory;
@@ -32,9 +33,13 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
         using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         JsonElement[] products = document.RootElement.EnumerateArray().ToArray();
         Assert.Equal(20, products.Length);
-        Assert.All(products, product => Assert.Equal(
-            ["name", "productCode", "iconClass"],
-            product.EnumerateObject().Select(property => property.Name).ToArray()));
+        Assert.All(products, product =>
+        {
+            AssertJsonPropertyNames(product, "name", "productCode", "iconClass");
+            Assert.Equal(JsonValueKind.String, product.GetProperty("name").ValueKind);
+            Assert.Equal(JsonValueKind.String, product.GetProperty("productCode").ValueKind);
+            Assert.Equal(JsonValueKind.String, product.GetProperty("iconClass").ValueKind);
+        });
         JsonElement idea = Assert.Single(products, product => product.GetProperty("name").GetString() == "IntelliJ IDEA");
         Assert.Equal("II,PCWMP,PSI", idea.GetProperty("productCode").GetString());
         Assert.Equal("icon-ii", idea.GetProperty("iconClass").GetString());
@@ -50,9 +55,15 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
         using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         JsonElement[] plugins = document.RootElement.EnumerateArray().ToArray();
         Assert.Equal(1009, plugins.Length);
-        Assert.All(plugins, plugin => Assert.Equal(
-            ["id", "productCode", "name", "pricingModel", "icon"],
-            plugin.EnumerateObject().Select(property => property.Name).ToArray()));
+        Assert.All(plugins, plugin =>
+        {
+            AssertJsonPropertyNames(plugin, "id", "productCode", "name", "pricingModel", "icon");
+            Assert.Equal(JsonValueKind.Number, plugin.GetProperty("id").ValueKind);
+            Assert.Equal(JsonValueKind.String, plugin.GetProperty("productCode").ValueKind);
+            Assert.Equal(JsonValueKind.String, plugin.GetProperty("name").ValueKind);
+            Assert.Equal(JsonValueKind.String, plugin.GetProperty("pricingModel").ValueKind);
+            Assert.Equal(JsonValueKind.String, plugin.GetProperty("icon").ValueKind);
+        });
         JsonElement logPlugin = Assert.Single(plugins, plugin => plugin.GetProperty("id").GetInt64() == 25828);
         Assert.Equal("PLOG", logPlugin.GetProperty("productCode").GetString());
         Assert.Equal("PAID", logPlugin.GetProperty("pricingModel").GetString());
@@ -127,8 +138,7 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
     {
         HttpResponseMessage response = await _client.GetAsync(url);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        string message = await response.Content.ReadAsStringAsync();
+        string message = await ReadBadRequestMessageAsync(response);
         Assert.False(string.IsNullOrWhiteSpace(message));
     }
 
@@ -144,8 +154,7 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
             "/license-code/generate?licenseeName=BlueSky&assigneeName=Dev&expiryDate=" +
             Uri.EscapeDataString(expiryDate));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        string message = await response.Content.ReadAsStringAsync();
+        string message = await ReadBadRequestMessageAsync(response);
         Assert.Contains("expiryDate", message, StringComparison.Ordinal);
     }
 
@@ -186,8 +195,7 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
 
         HttpResponseMessage response = await _client.PostAsync("/license-code/generate", content);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        string message = await response.Content.ReadAsStringAsync();
+        string message = await ReadBadRequestMessageAsync(response);
         Assert.False(string.IsNullOrWhiteSpace(message));
     }
 
@@ -201,8 +209,7 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
 
         HttpResponseMessage response = await _client.PostAsync("/license-code/generate", content);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("缺少必填参数: licenseName", await response.Content.ReadAsStringAsync());
+        Assert.Equal("缺少必填参数: licenseName", await ReadBadRequestMessageAsync(response));
     }
 
     [Fact]
@@ -211,8 +218,29 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
         HttpResponseMessage response = await _client.GetAsync(
             "/license-code/generate?assigneeName=Dev&expiryDate=2027-12-22");
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("缺少必填参数: licenseeName", await response.Content.ReadAsStringAsync());
+        Assert.Equal("缺少必填参数: licenseeName", await ReadBadRequestMessageAsync(response));
+    }
+
+    [Fact]
+    public async Task BadRequest_WithJsonAcceptHeader_StillReturnsPlainText()
+    {
+        using HttpRequestMessage getRequest = new(
+            HttpMethod.Get,
+            "/license-code/generate?assigneeName=Dev&expiryDate=2027-12-22");
+        getRequest.Headers.Accept.ParseAdd("application/json");
+        HttpResponseMessage getResponse = await _client.SendAsync(getRequest);
+        Assert.Equal("缺少必填参数: licenseeName", await ReadBadRequestMessageAsync(getResponse));
+
+        using StringContent body = new("""not json""", Encoding.UTF8, "application/json");
+        using HttpRequestMessage postRequest = new(HttpMethod.Post, "/license-code/generate")
+        {
+            Content = body,
+        };
+        postRequest.Headers.Accept.ParseAdd("application/json");
+        HttpResponseMessage postResponse = await _client.SendAsync(postRequest);
+        Assert.Equal(
+            "请求体必须为 JSON 对象，并包含 licenseName、assigneeName、expiryDate",
+            await ReadBadRequestMessageAsync(postResponse));
     }
 
     [Fact]
@@ -272,6 +300,22 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/ja-netfilter", response.Headers.Location?.OriginalString);
+    }
+
+    private static async Task<string> ReadBadRequestMessageAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(BadRequestContentType, response.Content.Headers.ContentType?.ToString());
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    private static void AssertJsonPropertyNames(JsonElement element, params string[] expectedNames)
+    {
+        string[] actualNames = element.EnumerateObject()
+            .Select(property => property.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(expectedNames.Order(StringComparer.Ordinal).ToArray(), actualNames);
     }
 
     private static async Task<string> ReadLicenseCodeAsync(HttpResponseMessage response)

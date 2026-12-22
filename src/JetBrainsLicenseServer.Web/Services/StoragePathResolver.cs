@@ -14,7 +14,7 @@ public static class StoragePathResolver
             return Path.Combine(baseDirectory, DefaultExternalDirectoryName);
         }
 
-        return Path.GetFullPath(configured);
+        return Path.GetFullPath(configured, baseDirectory);
     }
 
     public static string ResolveSeedRoot(string? configured, string baseDirectory)
@@ -26,6 +26,6 @@ public static class StoragePathResolver
             return Path.Combine(baseDirectory, DefaultSeedDirectoryName);
         }
 
-        return Path.GetFullPath(configured);
+        return Path.GetFullPath(configured, baseDirectory);
     }
 }

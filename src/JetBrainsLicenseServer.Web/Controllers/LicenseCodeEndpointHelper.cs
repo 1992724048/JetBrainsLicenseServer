@@ -8,7 +8,19 @@ internal static class LicenseCodeEndpointHelper
 {
     private const string ContentType = "text/plain; charset=UTF-8";
 
+    private const string BadRequestContentType = "text/plain; charset=utf-8";
+
     private const string ExpiryDateFormat = "yyyy-MM-dd";
+
+    public static IActionResult CreateBadRequest(string message)
+    {
+        return new ContentResult
+        {
+            Content = message,
+            ContentType = BadRequestContentType,
+            StatusCode = StatusCodes.Status400BadRequest,
+        };
+    }
 
     public static IActionResult GenerateLicense(
         LicenseCodeService service,
@@ -108,11 +120,6 @@ internal static class LicenseCodeEndpointHelper
     private static string CreateMissingParameterMessage(string parameterName)
     {
         return $"缺少必填参数: {parameterName}";
-    }
-
-    private static IActionResult CreateBadRequest(string message)
-    {
-        return new BadRequestObjectResult(message);
     }
 
     private static IActionResult CreateCodeResult(string code)

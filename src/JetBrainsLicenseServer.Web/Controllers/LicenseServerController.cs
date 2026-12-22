@@ -27,44 +27,35 @@ public sealed class LicenseServerController : ControllerBase
     }
 
     [Route("obtainTicket.action")]
-    public async Task<IActionResult> ObtainTicket()
+    public async Task<IActionResult> ObtainTicketAsync()
     {
         RequestParameters parameters = await ReadParametersAsync();
         using CertificateSnapshot snapshot = _certificateService.GetSnapshot();
         long timestampMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         ObtainTicketResponse response = new()
         {
-            Action = ActionNone,
-            ConfirmationStamp = CreateConfirmationStamp(snapshot, parameters.MachineId, timestampMs),
-            LeaseSignature = LicenseServerSignatures.LeaseSignature(snapshot.PrivateKey, snapshot.CodeCaDer),
-            Message = string.Empty,
             ProlongationPeriod = LicenseServerConstants.ProlongationPeriod,
-            ResponseCode = ResponseOk,
-            Salt = parameters.Salt,
-            ServerLease = LicenseServerConstants.LeaseContent,
-            ServerUid = LicenseServerConstants.ServerUid,
             TicketId = CreateTicketId(),
             TicketProperties = CreateTicketProperties(parameters.HostName),
-            ValidationDeadlinePeriod = LicenseServerConstants.ValidationDeadlinePeriod,
-            ValidationPeriod = LicenseServerConstants.ValidationPeriod,
         };
+        ApplyStandardFields(response, parameters, snapshot, timestampMs);
         return CreateSignedContent(response, snapshot);
     }
 
     [Route("ping.action")]
-    public Task<IActionResult> Ping()
+    public Task<IActionResult> PingAsync()
     {
         return CreateStandardResponseAsync<PingResponse>();
     }
 
     [Route("prolongTicket.action")]
-    public Task<IActionResult> ProlongTicket()
+    public Task<IActionResult> ProlongTicketAsync()
     {
         return CreateStandardResponseAsync<ProlongTicketResponse>();
     }
 
     [Route("releaseTicket.action")]
-    public Task<IActionResult> ReleaseTicket()
+    public Task<IActionResult> ReleaseTicketAsync()
     {
         return CreateStandardResponseAsync<ReleaseTicketResponse>();
     }
@@ -75,20 +66,27 @@ public sealed class LicenseServerController : ControllerBase
         RequestParameters parameters = await ReadParametersAsync();
         using CertificateSnapshot snapshot = _certificateService.GetSnapshot();
         long timestampMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        TResponse response = new()
-        {
-            Action = ActionNone,
-            ConfirmationStamp = CreateConfirmationStamp(snapshot, parameters.MachineId, timestampMs),
-            LeaseSignature = LicenseServerSignatures.LeaseSignature(snapshot.PrivateKey, snapshot.CodeCaDer),
-            Message = string.Empty,
-            ResponseCode = ResponseOk,
-            Salt = parameters.Salt,
-            ServerLease = LicenseServerConstants.LeaseContent,
-            ServerUid = LicenseServerConstants.ServerUid,
-            ValidationDeadlinePeriod = LicenseServerConstants.ValidationDeadlinePeriod,
-            ValidationPeriod = LicenseServerConstants.ValidationPeriod,
-        };
+        TResponse response = new();
+        ApplyStandardFields(response, parameters, snapshot, timestampMs);
         return CreateSignedContent(response, snapshot);
+    }
+
+    private static void ApplyStandardFields(
+        LicenseServerResponse response,
+        RequestParameters parameters,
+        CertificateSnapshot snapshot,
+        long timestampMs)
+    {
+        response.Action = ActionNone;
+        response.ConfirmationStamp = CreateConfirmationStamp(snapshot, parameters.MachineId, timestampMs);
+        response.LeaseSignature = LicenseServerSignatures.LeaseSignature(snapshot.PrivateKey, snapshot.CodeCaDer);
+        response.Message = string.Empty;
+        response.ResponseCode = ResponseOk;
+        response.Salt = parameters.Salt;
+        response.ServerLease = LicenseServerConstants.LeaseContent;
+        response.ServerUid = LicenseServerConstants.ServerUid;
+        response.ValidationDeadlinePeriod = LicenseServerConstants.ValidationDeadlinePeriod;
+        response.ValidationPeriod = LicenseServerConstants.ValidationPeriod;
     }
 
     private IActionResult CreateSignedContent(LicenseServerResponse response, CertificateSnapshot snapshot)

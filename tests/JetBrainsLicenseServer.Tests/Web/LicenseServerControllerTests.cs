@@ -197,6 +197,8 @@ public sealed class LicenseServerControllerTests : IClassFixture<TestWebAppFacto
         Assert.True(suffixIndex > SignatureCommentPrefix.Length, "Signature comment suffix not found.");
         string signatureSegment = body[SignatureCommentPrefix.Length..suffixIndex];
         string xml = body[(suffixIndex + SignatureCommentSuffix.Length)..];
+        Assert.DoesNotContain("<?xml", xml, StringComparison.Ordinal);
+        Assert.Contains("<message></message>", xml, StringComparison.Ordinal);
 
         string[] parts = signatureSegment.Split('-');
         Assert.Equal(2, parts.Length);
@@ -216,10 +218,10 @@ public sealed class LicenseServerControllerTests : IClassFixture<TestWebAppFacto
         Assert.Equal("NONE", root.Element("action")?.Value);
         Assert.Equal(string.Empty, root.Element("message")?.Value);
         Assert.Equal("OK", root.Element("responseCode")?.Value);
-        Assert.Equal(LicenseServerConstants.LeaseContent, root.Element("serverLease")?.Value);
-        Assert.Equal(LicenseServerConstants.ServerUid, root.Element("serverUid")?.Value);
-        Assert.Equal(LicenseServerConstants.ValidationDeadlinePeriod, root.Element("validationDeadlinePeriod")?.Value);
-        Assert.Equal(LicenseServerConstants.ValidationPeriod, root.Element("validationPeriod")?.Value);
+        Assert.Equal("4102415999000:bluesky", root.Element("serverLease")?.Value);
+        Assert.Equal("bluesky", root.Element("serverUid")?.Value);
+        Assert.Equal("-1", root.Element("validationDeadlinePeriod")?.Value);
+        Assert.Equal("600000", root.Element("validationPeriod")?.Value);
 
         if (expectedSalt is null)
         {

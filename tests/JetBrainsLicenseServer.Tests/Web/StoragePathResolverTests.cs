@@ -26,13 +26,23 @@ public sealed class StoragePathResolverTests
     }
 
     [Fact]
-    public void ResolveExternalRoot_WhenRelative_ReturnsFullPath()
+    public void ResolveExternalRoot_WhenRelative_ResolvesAgainstBaseDirectory()
     {
         string relative = Path.Combine("relative", "external");
 
         string resolved = StoragePathResolver.ResolveExternalRoot(relative, BaseDirectory);
 
-        Assert.Equal(Path.GetFullPath(relative), resolved);
+        Assert.Equal(Path.GetFullPath(relative, BaseDirectory), resolved);
+        Assert.Equal(Path.Combine(BaseDirectory, "relative", "external"), resolved);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ResolveExternalRoot_WhenBaseDirectoryBlank_ThrowsArgumentException(string? baseDirectory)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => StoragePathResolver.ResolveExternalRoot(null, baseDirectory!));
     }
 
     [Theory]
@@ -55,12 +65,22 @@ public sealed class StoragePathResolverTests
     }
 
     [Fact]
-    public void ResolveSeedRoot_WhenRelative_ReturnsFullPath()
+    public void ResolveSeedRoot_WhenRelative_ResolvesAgainstBaseDirectory()
     {
         string relative = Path.Combine("relative", "Seed");
 
         string resolved = StoragePathResolver.ResolveSeedRoot(relative, BaseDirectory);
 
-        Assert.Equal(Path.GetFullPath(relative), resolved);
+        Assert.Equal(Path.GetFullPath(relative, BaseDirectory), resolved);
+        Assert.Equal(Path.Combine(BaseDirectory, "relative", "Seed"), resolved);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ResolveSeedRoot_WhenBaseDirectoryBlank_ThrowsArgumentException(string? baseDirectory)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => StoragePathResolver.ResolveSeedRoot(null, baseDirectory!));
     }
 }

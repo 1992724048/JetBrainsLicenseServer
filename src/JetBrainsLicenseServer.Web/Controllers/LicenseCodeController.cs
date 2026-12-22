@@ -39,7 +39,7 @@ public sealed class LicenseCodeController : ControllerBase
     {
         if (request is null || !ModelState.IsValid)
         {
-            return BadRequest(InvalidRequestBodyMessage);
+            return LicenseCodeEndpointHelper.CreateBadRequest(InvalidRequestBodyMessage);
         }
 
         return LicenseCodeEndpointHelper.GenerateLicense(

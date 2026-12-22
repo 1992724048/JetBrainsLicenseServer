@@ -2,25 +2,25 @@ namespace JetBrainsLicenseServer.Core.Protocol;
 
 public abstract class LicenseServerResponse
 {
-    public string? Action { get; init; }
+    public string? Action { get; set; }
 
-    public string? ConfirmationStamp { get; init; }
+    public string? ConfirmationStamp { get; set; }
 
-    public string? LeaseSignature { get; init; }
+    public string? LeaseSignature { get; set; }
 
-    public string? Message { get; init; }
+    public string? Message { get; set; }
 
-    public string? ResponseCode { get; init; }
+    public string? ResponseCode { get; set; }
 
-    public string? Salt { get; init; }
+    public string? Salt { get; set; }
 
-    public string? ServerLease { get; init; }
+    public string? ServerLease { get; set; }
 
-    public string? ServerUid { get; init; }
+    public string? ServerUid { get; set; }
 
-    public string? ValidationDeadlinePeriod { get; init; }
+    public string? ValidationDeadlinePeriod { get; set; }
 
-    public string? ValidationPeriod { get; init; }
+    public string? ValidationPeriod { get; set; }
 
     public abstract string RootName { get; }
 
@@ -76,11 +76,11 @@ public sealed class ReleaseTicketResponse : LicenseServerResponse
 
 public sealed class ObtainTicketResponse : LicenseServerResponse
 {
-    public string? ProlongationPeriod { get; init; }
+    public string? ProlongationPeriod { get; set; }
 
-    public string? TicketId { get; init; }
+    public string? TicketId { get; set; }
 
-    public string? TicketProperties { get; init; }
+    public string? TicketProperties { get; set; }
 
     public override string RootName => nameof(ObtainTicketResponse);
 

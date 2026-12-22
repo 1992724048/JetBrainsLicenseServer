@@ -8,11 +8,10 @@ using JetBrainsLicenseServer.Web.Services;
 using Serilog;
 
 const string ServiceName = "JetBrainsLicenseServer";
-const string DefaultXBase64Domain = "BlueSky.cc";
 const string XBase64DomainVariableName = "XBASE64_DOMAIN";
 
-if (args.Any(arg => string.Equals(arg, "--install", StringComparison.OrdinalIgnoreCase)
-    || string.Equals(arg, "--uninstall", StringComparison.OrdinalIgnoreCase)))
+if (args.Any(arg => string.Equals(arg, WindowsServiceInstaller.InstallArgument, StringComparison.OrdinalIgnoreCase)
+    || string.Equals(arg, WindowsServiceInstaller.UninstallArgument, StringComparison.OrdinalIgnoreCase)))
 {
     if (!OperatingSystem.IsWindows())
     {
@@ -62,7 +61,7 @@ if (!string.IsNullOrWhiteSpace(xbase64DomainOverride))
     builder.Configuration["XBase64:Domain"] = xbase64DomainOverride;
 }
 
-var xbase64Domain = builder.Configuration["XBase64:Domain"] ?? DefaultXBase64Domain;
+var xbase64Domain = XBase64DomainResolver.Resolve(builder.Configuration["XBase64:Domain"]);
 
 var paths = new ExternalPaths(StoragePathResolver.ResolveExternalRoot(
     builder.Configuration["Storage:ExternalRoot"],
