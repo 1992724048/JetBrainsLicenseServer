@@ -49,7 +49,7 @@
         {
             copied = await JS.InvokeAsync<bool>("jls.copyText", Text);
         }
-        catch (JSException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
             copied = false;
         }

@@ -13,7 +13,7 @@ public sealed class PluginsPageTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
-    public async Task GetPluginsPage_RendersFirstBatchAndSearch()
+    public async Task GetPluginsPage_RendersFirstBatchAndSearchField()
     {
         HttpResponseMessage response = await _client.GetAsync("/plugins");
 
@@ -22,7 +22,10 @@ public sealed class PluginsPageTests : IClassFixture<TestWebAppFactory>
         string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         Assert.Contains("插件 · JetBrains 激活助手", html, StringComparison.Ordinal);
         Assert.Contains("共 1009 个插件", html, StringComparison.Ordinal);
-        Assert.Contains("搜索插件", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"search-bar-input\"", html, StringComparison.Ordinal);
+        Assert.Contains("type=\"search\"", html, StringComparison.Ordinal);
+        Assert.Contains("placeholder=\"搜索插件名称、产品代码或编号\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"搜索插件\"", html, StringComparison.Ordinal);
         Assert.Contains("Actionate", html, StringComparison.Ordinal);
         Assert.Contains("https://plugins.jetbrains.com/files/26365/689903/icon/default.svg", html, StringComparison.Ordinal);
         Assert.Equal(100, CountOccurrences(html, "class=\"plugin-card\""));

@@ -31,10 +31,29 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
-        string html = await response.Content.ReadAsStringAsync();
+        string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("<html lang=\"zh-CN\">", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"viewport\"", html, StringComparison.Ordinal);
+        Assert.Contains("<base href=\"/\"", html, StringComparison.Ordinal);
         Assert.Contains("class=\"skip-link\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"main-content\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"site-nav\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"主导航\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"页脚导航\"", html, StringComparison.Ordinal);
         Assert.Contains("data-theme-toggle", html, StringComparison.Ordinal);
+        Assert.Contains("theme-icon-light", html, StringComparison.Ordinal);
+        Assert.Contains("theme-icon-dark", html, StringComparison.Ordinal);
+        Assert.Matches("href=\"/?css/tokens(\\.[a-z0-9]+)?\\.css\"", html);
+        Assert.Matches("href=\"/?css/app(\\.[a-z0-9]+)?\\.css\"", html);
+        Assert.Matches("href=\"/?css/components(\\.[a-z0-9]+)?\\.css\"", html);
+        Assert.Matches("href=\"/?css/home(\\.[a-z0-9]+)?\\.css\"", html);
+        Assert.Matches("href=\"/?css/products(\\.[a-z0-9]+)?\\.css\"", html);
+        Assert.Matches("href=\"/?css/plugins(\\.[a-z0-9]+)?\\.css\"", html);
+        Assert.Matches("src=\"/?js/interop(\\.[a-z0-9]+)?\\.js\"", html);
+        int headEnd = html.IndexOf("</head>", StringComparison.Ordinal);
+        int initIndex = html.IndexOf("initTheme()", StringComparison.Ordinal);
+        Assert.True(headEnd > 0);
+        Assert.True(initIndex > 0 && initIndex < headEnd, "主题初始化脚本须在 <head> 内同步执行，保证首帧图标与初始主题一致");
         foreach (string marker in _forbiddenCdnMarkers)
         {
             Assert.DoesNotContain(marker, html, StringComparison.OrdinalIgnoreCase);
@@ -51,7 +70,7 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
-    public async Task GetInteropScript_ExposesModalAndThemeApis()
+    public async Task GetInteropScript_ExposesModalThemeAtomicPrefsAndInertApis()
     {
         HttpResponseMessage response = await _client.GetAsync("/js/interop.js");
 
@@ -60,6 +79,30 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
         Assert.Contains("openModal", script, StringComparison.Ordinal);
         Assert.Contains("closeModal", script, StringComparison.Ordinal);
         Assert.Contains("[data-theme-toggle]", script, StringComparison.Ordinal);
+        Assert.Contains("prefers-color-scheme", script, StringComparison.Ordinal);
+        Assert.Contains("OnThemeChangedAsync", script, StringComparison.Ordinal);
+        Assert.Contains("detachThemeListener", script, StringComparison.Ordinal);
+        Assert.Contains("setPrefs", script, StringComparison.Ordinal);
+        Assert.Contains("RequestCloseFromJsAsync", script, StringComparison.Ordinal);
+        Assert.Contains("isComposing", script, StringComparison.Ordinal);
+        Assert.Contains("event.shiftKey", script, StringComparison.Ordinal);
+        Assert.Contains("markBackgroundInert", script, StringComparison.Ordinal);
+        Assert.Contains("releaseBackgroundInert", script, StringComparison.Ordinal);
+        Assert.Contains("setAttribute(\"inert\"", script, StringComparison.Ordinal);
+        Assert.Contains("removeAttribute(\"inert\"", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetStylesheets_UseButtonTextTokenAndSingleSecondaryHoverRule()
+    {
+        string tokensCss = await _client.GetStringAsync("/css/tokens.css");
+        string appCss = await _client.GetStringAsync("/css/app.css");
+        string homeCss = await _client.GetStringAsync("/css/home.css");
+
+        Assert.Contains("--on-rule: #FFFFFF;", tokensCss, StringComparison.Ordinal);
+        Assert.Contains("color: var(--on-rule);", appCss, StringComparison.Ordinal);
+        Assert.DoesNotContain(".btn-secondary:hover", appCss, StringComparison.Ordinal);
+        Assert.Contains("color: var(--on-rule);", homeCss, StringComparison.Ordinal);
     }
 
     [Fact]

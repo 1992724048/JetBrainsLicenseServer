@@ -39,7 +39,7 @@
                         @onclick="LoadMore">@LoadMoreLabel</button>
             </div>
         }
-        else if (PluginCatalog.Plugins.Count == 0)
+        else if (_filteredPlugins.Count == 0 && SearchRanking.Normalize(_query).Length == 0)
         {
             <div class="plugins-empty">
                 <p class="plugins-empty-title">暂无插件数据</p>
@@ -105,7 +105,7 @@
     private string LoadMoreLabel => HasMore ? "加载更多" : "已全部加载";
 
     private string CountLabel => SearchRanking.Normalize(_query).Length == 0
-        ? $"共 {PluginCatalog.Plugins.Count} 个插件"
+        ? $"共 {_filteredPlugins.Count} 个插件"
         : $"找到 {_filteredPlugins.Count} 个插件";
 
     protected override void OnInitialized()
@@ -124,7 +124,7 @@
         {
             _config = await UserPreferences.GetAsync();
         }
-        catch (JSException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
             // 电路断开等 JS 不可用场景：按未配置处理，点击插件时再引导配置
             _config = new UserConfig(string.Empty, string.Empty);
@@ -164,9 +164,9 @@
         _visibleCount = BatchSize;
         try
         {
-            await JS.InvokeAsync<bool>("jls.focusSelector", ".search-bar-input");
+            await JS.InvokeAsync<bool>("jls.focusSelector", ".plugins .search-bar-input");
         }
-        catch (JSException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
             // 电路断开等 JS 不可用场景：仅清空搜索词，不中断交互
         }

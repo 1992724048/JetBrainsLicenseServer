@@ -58,7 +58,7 @@
                 <p class="site-footer-note">本站使用的工具来源于互联网，仅供学习交流使用，请勿用于商业用途。</p>
             </div>
 
-            <nav class="site-footer-nav" aria-label="页脚导航">
+            <nav class="site-footer-nav" aria-label="页脚导航" @onclick="CloseMenu">
                 <NavLink href="/" Match="NavLinkMatch.All">首页</NavLink>
                 <NavLink href="/products">产品</NavLink>
                 <NavLink href="/plugins">插件</NavLink>
@@ -90,7 +90,7 @@
         _focusFirstNavLink = false;
     }
 
-    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    private async void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
     {
         if (!_menuOpen)
         {
@@ -99,7 +99,14 @@
 
         _menuOpen = false;
         _focusFirstNavLink = false;
-        _ = InvokeAsync(StateHasChanged);
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception exception) when (exception is ObjectDisposedException or TaskCanceledException or InvalidOperationException)
+        {
+            // 电路已释放等场景：无需再渲染菜单收起状态
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -114,7 +121,7 @@
         {
             await JS.InvokeVoidAsync("jls.focusSelector", "#site-nav a");
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
             // 电路已断开等 JS 不可用场景：保持菜单展开，不打断渲染
         }

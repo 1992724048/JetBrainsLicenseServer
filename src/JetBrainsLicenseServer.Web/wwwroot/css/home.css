@@ -325,7 +325,7 @@
 
 .home-closing .btn {
     --btn-bg: #0A0A0A;
-    color: #FFFFFF;
+    color: var(--on-rule);
 }
 
 .home-closing .btn:hover {

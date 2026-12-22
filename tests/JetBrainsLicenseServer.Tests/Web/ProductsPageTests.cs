@@ -13,7 +13,7 @@ public sealed class ProductsPageTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
-    public async Task GetProductsPage_RendersCatalogCardsAndSearch()
+    public async Task GetProductsPage_RendersCatalogCardsAndSearchField()
     {
         HttpResponseMessage response = await _client.GetAsync("/products");
 
@@ -22,7 +22,10 @@ public sealed class ProductsPageTests : IClassFixture<TestWebAppFactory>
         string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         Assert.Contains("产品 · JetBrains 激活助手", html, StringComparison.Ordinal);
         Assert.Contains("共 20 个产品", html, StringComparison.Ordinal);
-        Assert.Contains("搜索产品", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"search-bar-input\"", html, StringComparison.Ordinal);
+        Assert.Contains("type=\"search\"", html, StringComparison.Ordinal);
+        Assert.Contains("placeholder=\"搜索产品名称或产品代码\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"搜索产品\"", html, StringComparison.Ordinal);
         Assert.Contains("IntelliJ IDEA", html, StringComparison.Ordinal);
         Assert.Equal(20, CountOccurrences(html, "class=\"product-card\""));
         Assert.DoesNotContain("没有匹配的产品", html, StringComparison.Ordinal);

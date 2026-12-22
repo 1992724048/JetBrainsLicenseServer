@@ -1,4 +1,3 @@
-@using System.Globalization
 @inject LicenseCodeService LicenseCodeService
 @inject ILogger<LicenseDialog> Logger
 
@@ -28,15 +27,13 @@
                    type="date"
                    value="@_expiryText"
                    required
-                   disabled="@_generating"
                    @onchange="HandleExpiryChanged" />
             <div class="expiry-shortcuts" role="group" aria-label="快捷到期时间">
-                @foreach (var shortcut in _shortcuts)
+                @foreach (ExpiryShortcut shortcut in LicenseExpiry.Shortcuts)
                 {
                     <button type="button"
                             class="expiry-chip@(IsShortcutActive(shortcut) ? " is-active" : string.Empty)"
                             aria-pressed="@(IsShortcutActive(shortcut) ? "true" : "false")"
-                            disabled="@_generating"
                             @onclick="() => ApplyShortcut(shortcut)">
                         @shortcut.Label
                     </button>
@@ -51,26 +48,17 @@
         }
 
         <div class="dialog-actions">
-            <button type="button" class="btn btn-secondary" disabled="@_generating" @onclick="CloseAsync">取消</button>
-            <button type="submit" class="btn" disabled="@_generating">@SubmitLabel</button>
+            <button type="button" class="btn btn-secondary" @onclick="CloseAsync">取消</button>
+            <button type="submit" class="btn">生成激活码</button>
         </div>
     </form>
 </Modal>
 
 @code {
-    private static readonly (string Label, Func<DateOnly, DateOnly> Compute)[] _shortcuts =
-    [
-        ("30天", static today => today.AddDays(30)),
-        ("90天", static today => today.AddDays(90)),
-        ("6个月", static today => today.AddMonths(6)),
-        ("1年", static today => today.AddYears(1)),
-    ];
-
     private readonly string _fieldPrefix = $"expiry-{Guid.NewGuid():N}";
 
     private string _expiryText = string.Empty;
     private string? _errorMessage;
-    private bool _generating;
 
     [Parameter, EditorRequired]
     public string ProductName { get; set; } = string.Empty;
@@ -92,7 +80,9 @@
 
     private string ExpiryFieldId => $"{_fieldPrefix}-date";
 
-    private bool UsesPluginGeneration => !string.IsNullOrWhiteSpace(PluginId);
+    private string? NormalizedPluginId => string.IsNullOrWhiteSpace(PluginId) ? null : PluginId.Trim();
+
+    private bool UsesPluginGeneration => NormalizedPluginId is not null;
 
     private string CodeLabel
     {
@@ -103,54 +93,23 @@
                 return ProductCode;
             }
 
-            string? pluginId = PluginId;
-            return string.IsNullOrWhiteSpace(pluginId) ? "全部产品" : $"插件 #{pluginId.Trim()}";
+            string? pluginId = NormalizedPluginId;
+            return pluginId is null ? "全部产品" : $"插件 #{pluginId}";
         }
     }
 
-    private string LogTarget
-    {
-        get
-        {
-            string? pluginId = PluginId;
-            return string.IsNullOrWhiteSpace(pluginId) ? ProductCode : $"plugin:{pluginId.Trim()}";
-        }
-    }
-
-    private string SubmitLabel => _generating ? "生成中…" : "生成激活码";
+    private string LogTarget => NormalizedPluginId is { } pluginId ? $"plugin:{pluginId}" : ProductCode;
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     protected override void OnInitialized()
     {
-        _expiryText = FormatDate(Today.AddYears(1));
+        _expiryText = LicenseExpiry.Format(LicenseExpiry.DefaultExpiry(Today));
     }
 
-    private static string FormatDate(DateOnly date)
+    private bool IsShortcutActive(ExpiryShortcut shortcut)
     {
-        return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    }
-
-    private static bool TryParseExpiry(string? text, out DateOnly expiryDate)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            expiryDate = default;
-            return false;
-        }
-
-        return DateOnly.TryParseExact(
-            text.Trim(),
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out expiryDate);
-    }
-
-    private bool IsShortcutActive((string Label, Func<DateOnly, DateOnly> Compute) shortcut)
-    {
-        return TryParseExpiry(_expiryText, out DateOnly expiryDate)
-            && expiryDate == shortcut.Compute(Today);
+        return LicenseExpiry.IsShortcutActive(shortcut, _expiryText, Today);
     }
 
     private void HandleExpiryChanged(ChangeEventArgs args)
@@ -159,19 +118,14 @@
         _errorMessage = null;
     }
 
-    private void ApplyShortcut((string Label, Func<DateOnly, DateOnly> Compute) shortcut)
+    private void ApplyShortcut(ExpiryShortcut shortcut)
     {
-        _expiryText = FormatDate(shortcut.Compute(Today));
+        _expiryText = LicenseExpiry.Format(shortcut.Compute(Today));
         _errorMessage = null;
     }
 
     private async Task GenerateAsync()
     {
-        if (_generating)
-        {
-            return;
-        }
-
         _errorMessage = null;
 
         if (!Config.IsConfigured)
@@ -180,7 +134,7 @@
             return;
         }
 
-        if (!TryParseExpiry(_expiryText, out DateOnly expiryDate))
+        if (!LicenseExpiry.TryParse(_expiryText, out DateOnly expiryDate))
         {
             _errorMessage = _expiryText.Length == 0
                 ? "请选择到期日期。"
@@ -188,11 +142,10 @@
             return;
         }
 
-        _generating = true;
         try
         {
-            string? pluginId = PluginId;
-            string code = string.IsNullOrWhiteSpace(pluginId)
+            string? pluginId = NormalizedPluginId;
+            string code = pluginId is null
                 ? LicenseCodeService.Generate(ProductCode, Config.LicenseName, Config.AssigneeName, expiryDate)
                 : LicenseCodeService.GenerateForPlugin(pluginId, Config.LicenseName, Config.AssigneeName, expiryDate);
             await OnGenerated.InvokeAsync(code);
@@ -201,10 +154,6 @@
         {
             Logger.LogError(exception, "生成激活码失败：{Target}", LogTarget);
             _errorMessage = "生成激活码失败，请稍后重试或查看服务器日志。";
-        }
-        finally
-        {
-            _generating = false;
         }
     }
 

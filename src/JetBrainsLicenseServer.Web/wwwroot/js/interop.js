@@ -6,6 +6,7 @@
         ? window.matchMedia("(prefers-color-scheme: dark)")
         : null;
     let themeInitialized = false;
+    const themeListeners = new Map();
 
     function readStoredTheme() {
         try {
@@ -38,9 +39,30 @@
         button.setAttribute("title", label);
     }
 
+    function notifyThemeListeners(theme) {
+        for (const [key, listener] of Array.from(themeListeners.entries())) {
+            try {
+                const pending = typeof listener.invokeMethodAsync === "function"
+                    ? listener.invokeMethodAsync("OnThemeChangedAsync", theme)
+                    : null;
+                if (pending && typeof pending.catch === "function") {
+                    pending.catch(() => {
+                        themeListeners.delete(key);
+                    });
+                }
+            } catch (error) {
+                themeListeners.delete(key);
+            }
+        }
+    }
+
     function applyTheme(theme) {
+        const previous = document.documentElement.dataset.theme;
         document.documentElement.dataset.theme = theme;
         updateThemeToggle(theme);
+        if (previous !== theme) {
+            notifyThemeListeners(theme);
+        }
         return theme;
     }
 
@@ -52,8 +74,11 @@
         return readStoredTheme() || systemTheme();
     }
 
-    function initTheme() {
+    function initTheme(dotNetRef, listenerId) {
         const theme = applyTheme(readStoredTheme() || systemTheme());
+        if (dotNetRef && typeof dotNetRef.invokeMethodAsync === "function") {
+            themeListeners.set(listenerId || dotNetRef, dotNetRef);
+        }
         if (!themeInitialized) {
             themeInitialized = true;
             if (darkQuery) {
@@ -70,6 +95,12 @@
             }
         }
         return theme;
+    }
+
+    function detachThemeListener(listenerId) {
+        if (listenerId) {
+            themeListeners.delete(listenerId);
+        }
     }
 
     function toggleTheme() {
@@ -131,6 +162,39 @@
         }
     }
 
+    function setPrefs(values) {
+        if (!values || typeof values !== "object") {
+            return false;
+        }
+
+        const entries = Array.isArray(values) ? values : Object.entries(values);
+        const previous = [];
+        try {
+            for (const [key, rawValue] of entries) {
+                previous.push([key, window.localStorage.getItem(key)]);
+                if (rawValue == null) {
+                    window.localStorage.removeItem(key);
+                } else {
+                    window.localStorage.setItem(key, String(rawValue));
+                }
+            }
+            return true;
+        } catch (error) {
+            for (const [key, oldValue] of previous) {
+                try {
+                    if (oldValue == null) {
+                        window.localStorage.removeItem(key);
+                    } else {
+                        window.localStorage.setItem(key, oldValue);
+                    }
+                } catch (rollbackError) {
+                    // 回滚尽力而为：保留可恢复的旧值，不掩盖失败结果
+                }
+            }
+            return false;
+        }
+    }
+
     function focusSelector(selector) {
         try {
             const element = document.querySelector(selector);
@@ -154,6 +218,44 @@
     ].join(", ");
 
     const modalRegistry = new Map();
+    const nonInteractiveTags = new Set(["SCRIPT", "STYLE", "LINK", "TEMPLATE"]);
+
+    function markBackgroundInert(dialog) {
+        const layer = typeof dialog.closest === "function" ? dialog.closest(".modal-layer") : null;
+        const start = layer || dialog;
+        const inerted = [];
+        let current = start;
+        while (current && current !== document.body && current.parentElement) {
+            const parent = current.parentElement;
+            for (const sibling of Array.from(parent.children || [])) {
+                if (sibling === current || typeof sibling.setAttribute !== "function") {
+                    continue;
+                }
+                if (nonInteractiveTags.has(String(sibling.tagName || "").toUpperCase())) {
+                    continue;
+                }
+                if (typeof sibling.hasAttribute === "function" && sibling.hasAttribute("inert")) {
+                    continue;
+                }
+                sibling.setAttribute("inert", "");
+                inerted.push(sibling);
+            }
+            current = parent;
+        }
+        return inerted;
+    }
+
+    function releaseBackgroundInert(entry) {
+        if (!entry || !entry.inerted) {
+            return;
+        }
+        for (const element of entry.inerted) {
+            if (typeof element.removeAttribute === "function") {
+                element.removeAttribute("inert");
+            }
+        }
+        entry.inerted = [];
+    }
 
     function getFocusableElements(container) {
         return Array.from(container.querySelectorAll(focusableSelector)).filter((element) => {
@@ -244,7 +346,8 @@
 
         modalRegistry.set(dialogId, {
             dotNetRef,
-            returnFocus: resolveReturnFocus()
+            returnFocus: resolveReturnFocus(),
+            inerted: markBackgroundInert(dialog)
         });
         if (modalRegistry.size === 1) {
             document.addEventListener("keydown", handleModalKeyDown, true);
@@ -259,6 +362,7 @@
         }
 
         modalRegistry.delete(dialogId);
+        releaseBackgroundInert(entry);
         if (modalRegistry.size === 0) {
             document.removeEventListener("keydown", handleModalKeyDown, true);
             const target = entry.returnFocus;
@@ -273,8 +377,10 @@
         copyText,
         getPref,
         setPref,
+        setPrefs,
         initTheme,
         toggleTheme,
+        detachThemeListener,
         focusSelector,
         openModal,
         closeModal

@@ -207,7 +207,7 @@
         {
             _config = await UserPreferences.GetAsync();
         }
-        catch (JSException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
             // 电路断开等 JS 不可用场景：按未配置处理，不中断首屏渲染
             _config = new UserConfig(string.Empty, string.Empty);

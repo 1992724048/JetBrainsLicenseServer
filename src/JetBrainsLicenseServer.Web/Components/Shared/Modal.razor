@@ -100,7 +100,7 @@
         {
             await JS.InvokeVoidAsync("jls.openModal", _dialogId, _modalRef);
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
             // 电路已断开等 JS 不可用场景：退化为无焦点陷阱的弹窗，不打断渲染
         }
@@ -112,7 +112,7 @@
         {
             await JS.InvokeVoidAsync("jls.closeModal", _dialogId);
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
             // 电路已断开等 JS 不可用场景：跳过清理，不打断渲染
         }
@@ -151,7 +151,7 @@
                     return;
                 }
             }
-            catch (JSException)
+            catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
             {
                 // 电路已断开等 JS 不可用场景：放弃聚焦，不打断渲染
                 return;

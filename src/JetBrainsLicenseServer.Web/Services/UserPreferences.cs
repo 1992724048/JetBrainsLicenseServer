@@ -34,9 +34,13 @@ public sealed class UserPreferences
         ArgumentNullException.ThrowIfNull(licenseName);
         ArgumentNullException.ThrowIfNull(assigneeName);
 
-        var licenseSaved = await _jsRuntime.InvokeAsync<bool>("jls.setPref", LicenseNameKey, licenseName);
-        var assigneeSaved = await _jsRuntime.InvokeAsync<bool>("jls.setPref", AssigneeNameKey, assigneeName);
-        if (!licenseSaved || !assigneeSaved)
+        var values = new Dictionary<string, string>
+        {
+            [LicenseNameKey] = licenseName,
+            [AssigneeNameKey] = assigneeName
+        };
+        var saved = await _jsRuntime.InvokeAsync<bool>("jls.setPrefs", values);
+        if (!saved)
         {
             throw new InvalidOperationException("浏览器本地存储不可用，无法保存配置。");
         }

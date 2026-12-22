@@ -16,7 +16,7 @@
                    maxlength="200"
                    autocomplete="off"
                    required
-                   disabled="@_saving"
+                   disabled="@IsSaving"
                    @bind="_licenseName"
                    @bind:event="oninput" />
         </div>
@@ -30,7 +30,7 @@
                    maxlength="200"
                    autocomplete="off"
                    required
-                   disabled="@_saving"
+                   disabled="@IsSaving"
                    @bind="_assigneeName"
                    @bind:event="oninput" />
         </div>
@@ -47,10 +47,11 @@
 @code {
     private readonly string _fieldPrefix = $"config-{Guid.NewGuid():N}";
 
+    private readonly SaveOperationGuard _saveGuard = new();
+
     private string _licenseName = string.Empty;
     private string _assigneeName = string.Empty;
     private string? _errorMessage;
-    private bool _saving;
     private bool _wasOpen;
 
     [Parameter]
@@ -69,19 +70,26 @@
 
     private string AssigneeFieldId => $"{_fieldPrefix}-assignee";
 
-    private bool CanSave => !_saving
+    private bool IsSaving => _saveGuard.IsBusy;
+
+    private bool CanSave => !IsSaving
         && !string.IsNullOrWhiteSpace(_licenseName)
         && !string.IsNullOrWhiteSpace(_assigneeName);
 
-    private string SubmitLabel => _saving ? "保存中…" : "保存配置";
+    private string SubmitLabel => IsSaving ? "保存中…" : "保存配置";
 
     protected override void OnParametersSet()
     {
         if (IsOpen && !_wasOpen)
         {
+            _saveGuard.Reset();
             _licenseName = Config.LicenseName;
             _assigneeName = Config.AssigneeName;
             _errorMessage = null;
+        }
+        else if (!IsOpen && _wasOpen)
+        {
+            _saveGuard.Reset();
         }
 
         _wasOpen = IsOpen;
@@ -97,20 +105,26 @@
         var licenseName = _licenseName.Trim();
         var assigneeName = _assigneeName.Trim();
 
-        _saving = true;
+        int session = _saveGuard.Begin();
         _errorMessage = null;
         try
         {
             await UserPreferences.SaveAsync(licenseName, assigneeName);
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
         {
-            _saving = false;
-            _errorMessage = "保存失败，请确认浏览器允许使用本地存储后重试。";
+            if (_saveGuard.TryComplete(session))
+            {
+                _errorMessage = "保存失败，请确认浏览器允许使用本地存储后重试。";
+            }
             return;
         }
 
-        _saving = false;
+        if (!_saveGuard.TryComplete(session))
+        {
+            return;
+        }
+
         await OnSaved.InvokeAsync(new UserConfig(licenseName, assigneeName));
     }
 
