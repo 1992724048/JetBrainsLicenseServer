@@ -14,8 +14,8 @@ public static class LicenseServerConstants
 
     public const string ProlongationPeriod = "600000";
 
-    // Hutool RandomUtil.randomString 使用的字符集
-    public const string TicketIdAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+    // Hutool 5.8.28 RandomUtil.BASE_CHAR_NUMBER（RandomUtil.randomString 使用的字符集）
+    public const string TicketIdAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
     public const int TicketIdLength = 10;
 }

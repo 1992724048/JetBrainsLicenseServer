@@ -55,7 +55,7 @@ public sealed class LicenseServerProtocolTests : IClassFixture<ProtocolCertifica
         Assert.Equal("600000", LicenseServerConstants.ValidationPeriod);
         Assert.Equal("-1", LicenseServerConstants.ValidationDeadlinePeriod);
         Assert.Equal("600000", LicenseServerConstants.ProlongationPeriod);
-        Assert.Equal("abcdefghijklmnopqrstuvwxyz0123456789", LicenseServerConstants.TicketIdAlphabet);
+        Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", LicenseServerConstants.TicketIdAlphabet);
         Assert.Equal(10, LicenseServerConstants.TicketIdLength);
     }
 
