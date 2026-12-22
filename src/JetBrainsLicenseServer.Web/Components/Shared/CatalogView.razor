@@ -1,0 +1,288 @@
+@typeparam TItem where TItem : class
+@inject UserPreferences UserPreferences
+@inject IJSRuntime JS
+
+<div class="@RootClass">
+    <section class="container catalog-hero">
+        <p class="eyebrow">@Eyebrow</p>
+        <h1 class="display" tabindex="-1">@Title</h1>
+        <p class="lead">@Lead</p>
+    </section>
+
+    <section class="container catalog-browser" aria-label="@BrowserLabel">
+        <div class="catalog-toolbar">
+            <SearchBar Value="@_query"
+                       ValueChanged="HandleSearchChanged"
+                       Placeholder="@SearchPlaceholder"
+                       Label="@SearchLabel" />
+            <p class="catalog-count" aria-live="polite">@CountLabel</p>
+        </div>
+
+        @if (VisibleCount > 0)
+        {
+            <div class="catalog-grid">
+                @for (int index = 0; index < VisibleCount; index++)
+                {
+                    TItem item = _filteredItems[index];
+                    @CardTemplate(CreateCardContext(item))
+                }
+            </div>
+            @if (IsBatched)
+            {
+                <div class="catalog-more">
+                    <p class="catalog-more-hint" aria-live="polite">已显示 @VisibleCount 个，共 @_filteredItems.Count 个</p>
+                    <button type="button"
+                            class="btn btn-secondary"
+                            aria-disabled="@(HasMore ? null : "true")"
+                            @onclick="LoadMore">@LoadMoreLabel</button>
+                </div>
+            }
+        }
+        else if (_filteredItems.Count == 0 && SearchRanking.Normalize(_query).Length == 0)
+        {
+            <div class="catalog-empty">
+                <p class="catalog-empty-title">@NoDataTitle</p>
+                <p class="catalog-empty-hint">@NoDataHint</p>
+            </div>
+        }
+        else
+        {
+            <div class="catalog-empty">
+                <p class="catalog-empty-title">@NoMatchTitle</p>
+                <p class="catalog-empty-hint">@NoMatchHint(_query.Trim())</p>
+                <button type="button" class="btn btn-secondary" @onclick="ClearSearchAsync">清空搜索</button>
+            </div>
+        }
+    </section>
+</div>
+
+@if (_selectedItem is not null)
+{
+    if (_licenseDialogOpen)
+    {
+        <LicenseDialog ProductName="@ProductNameSelector(_selectedItem)"
+                       ProductCode="@ProductCodeSelector(_selectedItem)"
+                       PluginId="@(PluginIdSelector?.Invoke(_selectedItem))"
+                       Config="_config"
+                       OnGenerated="HandleGenerated"
+                       OnClose="CloseLicenseDialog" />
+    }
+
+    if (_resultDialogOpen)
+    {
+        <ResultDialog Code="@_generatedCode"
+                      ProductName="@ProductNameSelector(_selectedItem)"
+                      SubjectLabel="@ResultSubjectLabel"
+                      OnRegenerate="HandleRegenerate"
+                      OnClose="CloseResultDialog" />
+    }
+}
+
+<ConfigDialog IsOpen="_configDialogOpen"
+              Config="_config"
+              OnSaved="HandleConfigSaved"
+              OnClose="CloseConfigDialog" />
+
+@code {
+    private string _query = string.Empty;
+    private IReadOnlyList<TItem> _filteredItems = [];
+    private int _visibleCount;
+    private UserConfig _config = new(string.Empty, string.Empty);
+    private TItem? _selectedItem;
+    private TItem? _pendingItem;
+    private bool _configDialogOpen;
+    private bool _licenseDialogOpen;
+    private bool _resultDialogOpen;
+    private string _generatedCode = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string RootClass { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Eyebrow { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Lead { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string BrowserLabel { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string SearchPlaceholder { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string SearchLabel { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ItemUnit { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string NoDataTitle { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string NoDataHint { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string NoMatchTitle { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public Func<string, string> NoMatchHint { get; set; } = static _ => string.Empty;
+
+    [Parameter, EditorRequired]
+    public Func<TItem, SearchFields> SearchSelector { get; set; } = static _ => default;
+
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ProductNameSelector { get; set; } = static _ => string.Empty;
+
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ProductCodeSelector { get; set; } = static _ => string.Empty;
+
+    [Parameter]
+    public Func<TItem, string?>? PluginIdSelector { get; set; }
+
+    [Parameter]
+    public string ResultSubjectLabel { get; set; } = "产品";
+
+    [Parameter]
+    public int BatchSize { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment<CatalogCardContext<TItem>> CardTemplate { get; set; } = static _ => static _ => { };
+
+    private bool IsBatched => BatchSize > 0;
+
+    private int VisibleCount => IsBatched ? Math.Min(_visibleCount, _filteredItems.Count) : _filteredItems.Count;
+
+    private bool HasMore => VisibleCount < _filteredItems.Count;
+
+    private string LoadMoreLabel => HasMore ? "加载更多" : "已全部加载";
+
+    private string CountLabel => SearchRanking.Normalize(_query).Length == 0
+        ? $"共 {_filteredItems.Count} 个{ItemUnit}"
+        : $"找到 {_filteredItems.Count} 个{ItemUnit}";
+
+    protected override void OnInitialized()
+    {
+        _filteredItems = Items;
+        _visibleCount = BatchSize;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _config = await UserPreferences.GetAsync();
+        }
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
+        {
+            // 电路断开等 JS 不可用场景：按未配置处理，点击卡片时再引导配置
+            _config = new UserConfig(string.Empty, string.Empty);
+        }
+
+        StateHasChanged();
+    }
+
+    private void HandleSearchChanged(string query)
+    {
+        _query = query ?? string.Empty;
+        _filteredItems = SearchRanking.FilterAndSort(Items, _query, SearchSelector);
+        _visibleCount = BatchSize;
+    }
+
+    private void LoadMore()
+    {
+        if (!HasMore)
+        {
+            return;
+        }
+
+        _visibleCount = Math.Min(_visibleCount + BatchSize, _filteredItems.Count);
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        _query = string.Empty;
+        _filteredItems = Items;
+        _visibleCount = BatchSize;
+        try
+        {
+            await JS.InvokeAsync<bool>("jls.focusSelector", $".{RootClass} .search-bar-input");
+        }
+        catch (Exception exception) when (exception is JSException or TaskCanceledException or InvalidOperationException)
+        {
+            // 电路断开等 JS 不可用场景：仅清空搜索词，不中断交互
+        }
+    }
+
+    private CatalogCardContext<TItem> CreateCardContext(TItem item)
+    {
+        return new CatalogCardContext<TItem>(item, EventCallback.Factory.Create(this, () => SelectItem(item)));
+    }
+
+    private void SelectItem(TItem item)
+    {
+        if (_config.IsConfigured)
+        {
+            _selectedItem = item;
+            _licenseDialogOpen = true;
+            return;
+        }
+
+        _pendingItem = item;
+        _configDialogOpen = true;
+    }
+
+    private void HandleConfigSaved(UserConfig config)
+    {
+        _config = config;
+        _configDialogOpen = false;
+
+        if (_pendingItem is null)
+        {
+            return;
+        }
+
+        _selectedItem = _pendingItem;
+        _pendingItem = null;
+        _licenseDialogOpen = true;
+    }
+
+    private void CloseConfigDialog()
+    {
+        _pendingItem = null;
+        _configDialogOpen = false;
+    }
+
+    private void HandleGenerated(string code)
+    {
+        _licenseDialogOpen = false;
+        _generatedCode = code;
+        _resultDialogOpen = true;
+    }
+
+    private void CloseLicenseDialog() => _licenseDialogOpen = false;
+
+    private void HandleRegenerate()
+    {
+        _resultDialogOpen = false;
+        _generatedCode = string.Empty;
+        _licenseDialogOpen = true;
+    }
+
+    private void CloseResultDialog()
+    {
+        _resultDialogOpen = false;
+        _generatedCode = string.Empty;
+    }
+}

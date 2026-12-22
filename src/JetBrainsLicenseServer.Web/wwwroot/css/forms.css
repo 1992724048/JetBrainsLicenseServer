@@ -1,0 +1,55 @@
+/* 通用表单字段样式（Bun 当前线上新版；配置弹窗与激活码弹窗共用） */
+
+.form-field {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.form-label {
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.form-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: var(--canvas);
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1.4;
+    transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.form-input::placeholder {
+    color: var(--fg-faint);
+    opacity: 1;
+}
+
+.form-input:hover {
+    border-color: var(--fg-faint);
+}
+
+.form-input:focus {
+    border-color: var(--accent);
+}
+
+.form-input:disabled {
+    background: var(--subtle);
+    color: var(--fg-muted);
+}
+
+.form-error {
+    padding: 0.625rem 0.75rem;
+    border-left: 3px solid var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}

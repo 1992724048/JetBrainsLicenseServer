@@ -22,6 +22,11 @@ public sealed class PluginsPageTests : IClassFixture<TestWebAppFactory>
         string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         Assert.Contains("插件 · JetBrains 激活助手", html, StringComparison.Ordinal);
         Assert.Contains("共 1009 个插件", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"plugins\"", html, StringComparison.Ordinal);
+        int containerIndex = html.IndexOf("class=\"plugins\"", StringComparison.Ordinal);
+        Assert.True(
+            html.IndexOf("class=\"search-bar-input\"", containerIndex, StringComparison.Ordinal) > containerIndex,
+            "搜索框须位于 .plugins 容器内（jls.focusSelector 选择器契约）");
         Assert.Contains("class=\"search-bar-input\"", html, StringComparison.Ordinal);
         Assert.Contains("type=\"search\"", html, StringComparison.Ordinal);
         Assert.Contains("placeholder=\"搜索插件名称、产品代码或编号\"", html, StringComparison.Ordinal);

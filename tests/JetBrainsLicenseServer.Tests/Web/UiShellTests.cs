@@ -43,12 +43,29 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
         Assert.Contains("data-theme-toggle", html, StringComparison.Ordinal);
         Assert.Contains("theme-icon-light", html, StringComparison.Ordinal);
         Assert.Contains("theme-icon-dark", html, StringComparison.Ordinal);
-        Assert.Matches("href=\"/?css/tokens(\\.[a-z0-9]+)?\\.css\"", html);
-        Assert.Matches("href=\"/?css/app(\\.[a-z0-9]+)?\\.css\"", html);
-        Assert.Matches("href=\"/?css/components(\\.[a-z0-9]+)?\\.css\"", html);
-        Assert.Matches("href=\"/?css/home(\\.[a-z0-9]+)?\\.css\"", html);
-        Assert.Matches("href=\"/?css/products(\\.[a-z0-9]+)?\\.css\"", html);
-        Assert.Matches("href=\"/?css/plugins(\\.[a-z0-9]+)?\\.css\"", html);
+        string[] stylesheetOrder =
+        [
+            "css/tokens",
+            "css/app",
+            "css/layout",
+            "css/buttons",
+            "css/components",
+            "css/modal",
+            "css/home",
+            "css/forms",
+            "css/catalog",
+            "css/products",
+            "css/plugins",
+        ];
+        int previousIndex = -1;
+        foreach (string stylesheet in stylesheetOrder)
+        {
+            Assert.Matches($"href=\"/?{stylesheet}(\\.[a-z0-9]+)?\\.css\"", html);
+            int currentIndex = html.IndexOf(stylesheet, StringComparison.Ordinal);
+            Assert.True(currentIndex > previousIndex, $"样式表 {stylesheet}.css 缺失或级联顺序错误");
+            previousIndex = currentIndex;
+        }
+
         Assert.Matches("src=\"/?js/interop(\\.[a-z0-9]+)?\\.js\"", html);
         int headEnd = html.IndexOf("</head>", StringComparison.Ordinal);
         int initIndex = html.IndexOf("initTheme()", StringComparison.Ordinal);
@@ -96,12 +113,12 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
     public async Task GetStylesheets_UseButtonTextTokenAndSingleSecondaryHoverRule()
     {
         string tokensCss = await _client.GetStringAsync("/css/tokens.css");
-        string appCss = await _client.GetStringAsync("/css/app.css");
+        string buttonsCss = await _client.GetStringAsync("/css/buttons.css");
         string homeCss = await _client.GetStringAsync("/css/home.css");
 
         Assert.Contains("--on-rule: #FFFFFF;", tokensCss, StringComparison.Ordinal);
-        Assert.Contains("color: var(--on-rule);", appCss, StringComparison.Ordinal);
-        Assert.DoesNotContain(".btn-secondary:hover", appCss, StringComparison.Ordinal);
+        Assert.Contains("color: var(--on-rule);", buttonsCss, StringComparison.Ordinal);
+        Assert.DoesNotContain(".btn-secondary:hover", buttonsCss, StringComparison.Ordinal);
         Assert.Contains("color: var(--on-rule);", homeCss, StringComparison.Ordinal);
     }
 
@@ -125,14 +142,64 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
     public async Task GetStylesheets_KeepReducedMotionAndResponsiveBreaks()
     {
         string appCss = await _client.GetStringAsync("/css/app.css");
+        string layoutCss = await _client.GetStringAsync("/css/layout.css");
         string componentsCss = await _client.GetStringAsync("/css/components.css");
+        string catalogCss = await _client.GetStringAsync("/css/catalog.css");
         string productsCss = await _client.GetStringAsync("/css/products.css");
         string pluginsCss = await _client.GetStringAsync("/css/plugins.css");
 
         Assert.Contains("prefers-reduced-motion: reduce", appCss, StringComparison.Ordinal);
         Assert.Contains("html[data-theme=\"dark\"] .theme-icon-dark", componentsCss, StringComparison.Ordinal);
-        Assert.Contains("@media (max-width: 720px)", productsCss, StringComparison.Ordinal);
-        Assert.Contains("@media (max-width: 720px)", pluginsCss, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width: 768px)", layoutCss, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width: 720px)", catalogCss, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width: 768px)", productsCss, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width: 768px)", pluginsCss, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetStylesheets_ServeSharedCatalogAndFormStylesInDedicatedFiles()
+    {
+        string catalogCss = await _client.GetStringAsync("/css/catalog.css");
+        string formsCss = await _client.GetStringAsync("/css/forms.css");
+        string homeCss = await _client.GetStringAsync("/css/home.css");
+        string productsCss = await _client.GetStringAsync("/css/products.css");
+        string pluginsCss = await _client.GetStringAsync("/css/plugins.css");
+
+        Assert.Contains(".catalog-grid", catalogCss, StringComparison.Ordinal);
+        Assert.Contains(".catalog-empty", catalogCss, StringComparison.Ordinal);
+        Assert.Contains(".catalog-more", catalogCss, StringComparison.Ordinal);
+        Assert.Contains(".form-field", formsCss, StringComparison.Ordinal);
+        Assert.Contains(".form-input", formsCss, StringComparison.Ordinal);
+        Assert.Contains(".form-error", formsCss, StringComparison.Ordinal);
+        Assert.DoesNotContain(".form-field", homeCss, StringComparison.Ordinal);
+        Assert.DoesNotContain(".catalog-", productsCss, StringComparison.Ordinal);
+        Assert.DoesNotContain(".catalog-", pluginsCss, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetStylesheets_KeepEachFileWithinFiveHundredLines()
+    {
+        string[] stylesheets =
+        [
+            "tokens",
+            "app",
+            "layout",
+            "buttons",
+            "components",
+            "modal",
+            "home",
+            "forms",
+            "catalog",
+            "products",
+            "plugins",
+        ];
+
+        foreach (string stylesheet in stylesheets)
+        {
+            string css = await _client.GetStringAsync($"/css/{stylesheet}.css");
+            int lineCount = css.Count(character => character == '\n');
+            Assert.True(lineCount <= 500, $"{stylesheet}.css 超过 500 行（{lineCount} 行）");
+        }
     }
 
     private static int CountOccurrences(string text, string value)
