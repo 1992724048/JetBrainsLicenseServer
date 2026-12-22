@@ -1,7 +1,7 @@
 <Modal Title="激活码生成成功" Eyebrow="Result" IsOpen="true" OnClose="CloseAsync">
     <div class="result">
         <p class="result-product">
-            <span class="result-product-label">产品</span>
+            <span class="result-product-label">@SubjectLabel</span>
             <span class="result-product-name">@ProductName</span>
         </p>
         <p class="result-hint">请复制以下激活码，在软件激活窗口中选择「Activation Code」并粘贴使用。</p>
@@ -36,6 +36,9 @@
 
     [Parameter, EditorRequired]
     public string ProductName { get; set; } = string.Empty;
+
+    [Parameter]
+    public string SubjectLabel { get; set; } = "产品";
 
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }

@@ -6,7 +6,7 @@
     <form class="license-form" novalidate @onsubmit="GenerateAsync" @onsubmit:preventDefault="true">
         <dl class="license-summary">
             <div class="license-summary-row">
-                <dt>产品</dt>
+                <dt>@(UsesPluginGeneration ? "插件" : "产品")</dt>
                 <dd>
                     <span class="license-summary-name">@ProductName</span>
                     <span class="license-summary-code">@CodeLabel</span>
@@ -78,6 +78,9 @@
     [Parameter, EditorRequired]
     public string ProductCode { get; set; } = string.Empty;
 
+    [Parameter]
+    public string? PluginId { get; set; }
+
     [Parameter, EditorRequired]
     public UserConfig Config { get; set; } = new(string.Empty, string.Empty);
 
@@ -89,7 +92,30 @@
 
     private string ExpiryFieldId => $"{_fieldPrefix}-date";
 
-    private string CodeLabel => string.IsNullOrWhiteSpace(ProductCode) ? "全部产品" : ProductCode;
+    private bool UsesPluginGeneration => !string.IsNullOrWhiteSpace(PluginId);
+
+    private string CodeLabel
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(ProductCode))
+            {
+                return ProductCode;
+            }
+
+            string? pluginId = PluginId;
+            return string.IsNullOrWhiteSpace(pluginId) ? "全部产品" : $"插件 #{pluginId.Trim()}";
+        }
+    }
+
+    private string LogTarget
+    {
+        get
+        {
+            string? pluginId = PluginId;
+            return string.IsNullOrWhiteSpace(pluginId) ? ProductCode : $"plugin:{pluginId.Trim()}";
+        }
+    }
 
     private string SubmitLabel => _generating ? "生成中…" : "生成激活码";
 
@@ -165,12 +191,15 @@
         _generating = true;
         try
         {
-            string code = LicenseCodeService.Generate(ProductCode, Config.LicenseName, Config.AssigneeName, expiryDate);
+            string? pluginId = PluginId;
+            string code = string.IsNullOrWhiteSpace(pluginId)
+                ? LicenseCodeService.Generate(ProductCode, Config.LicenseName, Config.AssigneeName, expiryDate)
+                : LicenseCodeService.GenerateForPlugin(pluginId, Config.LicenseName, Config.AssigneeName, expiryDate);
             await OnGenerated.InvokeAsync(code);
         }
         catch (Exception exception)
         {
-            Logger.LogError(exception, "生成激活码失败：{ProductCode}", ProductCode);
+            Logger.LogError(exception, "生成激活码失败：{Target}", LogTarget);
             _errorMessage = "生成激活码失败，请稍后重试或查看服务器日志。";
         }
         finally

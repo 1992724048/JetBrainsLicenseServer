@@ -1,0 +1,223 @@
+@page "/plugins"
+@using System.Globalization
+@inject PluginCatalog PluginCatalog
+@inject UserPreferences UserPreferences
+@inject IJSRuntime JS
+
+<PageTitle>插件 · JetBrains 激活助手</PageTitle>
+
+<div class="plugins">
+    <section class="container plugins-hero">
+        <p class="eyebrow">Plugins</p>
+        <h1 class="display">JetBrains 插件</h1>
+        <p class="lead">选择需要激活的 JetBrains 付费插件，设置到期时间后即可生成离线激活码。</p>
+    </section>
+
+    <section class="container plugins-browser" aria-label="插件列表">
+        <div class="plugins-toolbar">
+            <SearchBar Value="@_query"
+                       ValueChanged="HandleSearchChanged"
+                       Placeholder="搜索插件名称、产品代码或编号"
+                       Label="搜索插件" />
+            <p class="plugins-count" aria-live="polite">@CountLabel</p>
+        </div>
+
+        @if (VisibleCount > 0)
+        {
+            <div class="plugins-grid">
+                @for (int index = 0; index < VisibleCount; index++)
+                {
+                    PluginInfo plugin = _filteredPlugins[index];
+                    <PluginCard @key="plugin" Plugin="plugin" OnSelect="SelectPlugin" />
+                }
+            </div>
+            @if (HasMore)
+            {
+                <div class="plugins-more">
+                    <p class="plugins-more-hint" aria-live="polite">已显示 @VisibleCount 个，共 @_filteredPlugins.Count 个</p>
+                    <button type="button" class="btn btn-secondary" @onclick="LoadMore">加载更多</button>
+                </div>
+            }
+        }
+        else if (PluginCatalog.Plugins.Count == 0)
+        {
+            <div class="plugins-empty">
+                <p class="plugins-empty-title">暂无插件数据</p>
+                <p class="plugins-empty-hint">未加载到插件目录，请检查插件数据文件后重试。</p>
+            </div>
+        }
+        else
+        {
+            <div class="plugins-empty">
+                <p class="plugins-empty-title">没有匹配的插件</p>
+                <p class="plugins-empty-hint">没有找到与「@_query.Trim()」匹配的插件，请尝试其他名称、产品代码或插件编号。</p>
+                <button type="button" class="btn btn-secondary" @onclick="ClearSearchAsync">清空搜索</button>
+            </div>
+        }
+    </section>
+</div>
+
+@if (_selectedPlugin is not null)
+{
+    if (_licenseDialogOpen)
+    {
+        <LicenseDialog ProductName="@_selectedPlugin.Name"
+                       ProductCode="@(_selectedPlugin.ProductCode ?? string.Empty)"
+                       PluginId="@_selectedPlugin.Id.ToString(CultureInfo.InvariantCulture)"
+                       Config="_config"
+                       OnGenerated="HandleGenerated"
+                       OnClose="CloseLicenseDialog" />
+    }
+
+    if (_resultDialogOpen)
+    {
+        <ResultDialog Code="@_generatedCode"
+                      ProductName="@_selectedPlugin.Name"
+                      SubjectLabel="插件"
+                      OnRegenerate="HandleRegenerate"
+                      OnClose="CloseResultDialog" />
+    }
+}
+
+<ConfigDialog IsOpen="_configDialogOpen"
+              Config="_config"
+              OnSaved="HandleConfigSaved"
+              OnClose="CloseConfigDialog" />
+
+@code {
+    private const int BatchSize = 100;
+
+    private string _query = string.Empty;
+    private IReadOnlyList<PluginInfo> _filteredPlugins = [];
+    private int _visibleCount = BatchSize;
+    private UserConfig _config = new(string.Empty, string.Empty);
+    private PluginInfo? _selectedPlugin;
+    private PluginInfo? _pendingPlugin;
+    private bool _configDialogOpen;
+    private bool _licenseDialogOpen;
+    private bool _resultDialogOpen;
+    private string _generatedCode = string.Empty;
+
+    private int VisibleCount => Math.Min(_visibleCount, _filteredPlugins.Count);
+
+    private bool HasMore => VisibleCount < _filteredPlugins.Count;
+
+    private string CountLabel => SearchRanking.Normalize(_query).Length == 0
+        ? $"共 {PluginCatalog.Plugins.Count} 个插件"
+        : $"找到 {_filteredPlugins.Count} 个插件";
+
+    protected override void OnInitialized()
+    {
+        _filteredPlugins = PluginCatalog.Plugins;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _config = await UserPreferences.GetAsync();
+        }
+        catch (JSException)
+        {
+            // 电路断开等 JS 不可用场景：按未配置处理，点击插件时再引导配置
+            _config = new UserConfig(string.Empty, string.Empty);
+        }
+
+        StateHasChanged();
+    }
+
+    private void HandleSearchChanged(string query)
+    {
+        _query = query ?? string.Empty;
+        _filteredPlugins = SearchRanking.FilterAndSort(
+            PluginCatalog.Plugins,
+            _query,
+            static plugin => new SearchFields(
+                plugin.Name,
+                null,
+                plugin.ProductCode,
+                plugin.Id.ToString(CultureInfo.InvariantCulture)));
+        _visibleCount = BatchSize;
+    }
+
+    private void LoadMore()
+    {
+        _visibleCount = Math.Min(_visibleCount + BatchSize, _filteredPlugins.Count);
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        _query = string.Empty;
+        _filteredPlugins = PluginCatalog.Plugins;
+        _visibleCount = BatchSize;
+        try
+        {
+            await JS.InvokeAsync<bool>("jls.focusSelector", ".search-bar-input");
+        }
+        catch (JSException)
+        {
+            // 电路断开等 JS 不可用场景：仅清空搜索词，不中断交互
+        }
+    }
+
+    private void SelectPlugin(PluginInfo plugin)
+    {
+        if (_config.IsConfigured)
+        {
+            _selectedPlugin = plugin;
+            _licenseDialogOpen = true;
+            return;
+        }
+
+        _pendingPlugin = plugin;
+        _configDialogOpen = true;
+    }
+
+    private void HandleConfigSaved(UserConfig config)
+    {
+        _config = config;
+        _configDialogOpen = false;
+
+        if (_pendingPlugin is null)
+        {
+            return;
+        }
+
+        _selectedPlugin = _pendingPlugin;
+        _pendingPlugin = null;
+        _licenseDialogOpen = true;
+    }
+
+    private void CloseConfigDialog()
+    {
+        _pendingPlugin = null;
+        _configDialogOpen = false;
+    }
+
+    private void HandleGenerated(string code)
+    {
+        _licenseDialogOpen = false;
+        _generatedCode = code;
+        _resultDialogOpen = true;
+    }
+
+    private void CloseLicenseDialog() => _licenseDialogOpen = false;
+
+    private void HandleRegenerate()
+    {
+        _resultDialogOpen = false;
+        _generatedCode = string.Empty;
+        _licenseDialogOpen = true;
+    }
+
+    private void CloseResultDialog()
+    {
+        _resultDialogOpen = false;
+        _generatedCode = string.Empty;
+    }
+}
