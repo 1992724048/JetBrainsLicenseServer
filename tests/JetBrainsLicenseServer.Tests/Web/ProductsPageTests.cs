@@ -1,0 +1,43 @@
+using System.Net;
+using JetBrainsLicenseServer.Tests.TestSupport;
+
+namespace JetBrainsLicenseServer.Tests.Web;
+
+public sealed class ProductsPageTests : IClassFixture<TestWebAppFactory>
+{
+    private readonly HttpClient _client;
+
+    public ProductsPageTests(TestWebAppFactory factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task GetProductsPage_RendersCatalogCardsAndSearch()
+    {
+        HttpResponseMessage response = await _client.GetAsync("/products");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("产品 · JetBrains 激活助手", html, StringComparison.Ordinal);
+        Assert.Contains("共 20 个产品", html, StringComparison.Ordinal);
+        Assert.Contains("搜索产品", html, StringComparison.Ordinal);
+        Assert.Contains("IntelliJ IDEA", html, StringComparison.Ordinal);
+        Assert.Equal(20, CountOccurrences(html, "class=\"product-card\""));
+        Assert.DoesNotContain("没有匹配的产品", html, StringComparison.Ordinal);
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        int count = 0;
+        int index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
+    }
+}

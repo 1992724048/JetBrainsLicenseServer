@@ -1,0 +1,183 @@
+@using System.Globalization
+@inject LicenseCodeService LicenseCodeService
+@inject ILogger<LicenseDialog> Logger
+
+<Modal Title="生成激活码" Eyebrow="Activation" IsOpen="true" OnClose="CloseAsync">
+    <form class="license-form" novalidate @onsubmit="GenerateAsync" @onsubmit:preventDefault="true">
+        <dl class="license-summary">
+            <div class="license-summary-row">
+                <dt>产品</dt>
+                <dd>
+                    <span class="license-summary-name">@ProductName</span>
+                    <span class="license-summary-code">@CodeLabel</span>
+                </dd>
+            </div>
+            <div class="license-summary-row">
+                <dt>许可信息</dt>
+                <dd>
+                    <span class="license-summary-name">@Config.LicenseName</span>
+                    <span class="license-summary-code">@Config.AssigneeName</span>
+                </dd>
+            </div>
+        </dl>
+
+        <div class="form-field">
+            <label class="form-label" for="@ExpiryFieldId">到期时间</label>
+            <input id="@ExpiryFieldId"
+                   class="form-input"
+                   type="date"
+                   value="@_expiryText"
+                   required
+                   disabled="@_generating"
+                   @onchange="HandleExpiryChanged" />
+            <div class="expiry-shortcuts" role="group" aria-label="快捷到期时间">
+                @foreach (var shortcut in _shortcuts)
+                {
+                    <button type="button"
+                            class="expiry-chip@(IsShortcutActive(shortcut) ? " is-active" : string.Empty)"
+                            aria-pressed="@(IsShortcutActive(shortcut) ? "true" : "false")"
+                            disabled="@_generating"
+                            @onclick="() => ApplyShortcut(shortcut)">
+                        @shortcut.Label
+                    </button>
+                }
+            </div>
+            <p class="expiry-hint">默认到期时间为一年。</p>
+        </div>
+
+        @if (_errorMessage is not null)
+        {
+            <p class="form-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" disabled="@_generating" @onclick="CloseAsync">取消</button>
+            <button type="submit" class="btn" disabled="@_generating">@SubmitLabel</button>
+        </div>
+    </form>
+</Modal>
+
+@code {
+    private static readonly (string Label, Func<DateOnly, DateOnly> Compute)[] _shortcuts =
+    [
+        ("30天", static today => today.AddDays(30)),
+        ("90天", static today => today.AddDays(90)),
+        ("6个月", static today => today.AddMonths(6)),
+        ("1年", static today => today.AddYears(1)),
+    ];
+
+    private readonly string _fieldPrefix = $"expiry-{Guid.NewGuid():N}";
+
+    private string _expiryText = string.Empty;
+    private string? _errorMessage;
+    private bool _generating;
+
+    [Parameter, EditorRequired]
+    public string ProductName { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ProductCode { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public UserConfig Config { get; set; } = new(string.Empty, string.Empty);
+
+    [Parameter, EditorRequired]
+    public EventCallback<string> OnGenerated { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    private string ExpiryFieldId => $"{_fieldPrefix}-date";
+
+    private string CodeLabel => string.IsNullOrWhiteSpace(ProductCode) ? "全部产品" : ProductCode;
+
+    private string SubmitLabel => _generating ? "生成中…" : "生成激活码";
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    protected override void OnInitialized()
+    {
+        _expiryText = FormatDate(Today.AddYears(1));
+    }
+
+    private static string FormatDate(DateOnly date)
+    {
+        return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    private static bool TryParseExpiry(string? text, out DateOnly expiryDate)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            expiryDate = default;
+            return false;
+        }
+
+        return DateOnly.TryParseExact(
+            text.Trim(),
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out expiryDate);
+    }
+
+    private bool IsShortcutActive((string Label, Func<DateOnly, DateOnly> Compute) shortcut)
+    {
+        return TryParseExpiry(_expiryText, out DateOnly expiryDate)
+            && expiryDate == shortcut.Compute(Today);
+    }
+
+    private void HandleExpiryChanged(ChangeEventArgs args)
+    {
+        _expiryText = args.Value?.ToString()?.Trim() ?? string.Empty;
+        _errorMessage = null;
+    }
+
+    private void ApplyShortcut((string Label, Func<DateOnly, DateOnly> Compute) shortcut)
+    {
+        _expiryText = FormatDate(shortcut.Compute(Today));
+        _errorMessage = null;
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (_generating)
+        {
+            return;
+        }
+
+        _errorMessage = null;
+
+        if (!Config.IsConfigured)
+        {
+            _errorMessage = "请先完成初始配置（许可证名称与被许可人）。";
+            return;
+        }
+
+        if (!TryParseExpiry(_expiryText, out DateOnly expiryDate))
+        {
+            _errorMessage = _expiryText.Length == 0
+                ? "请选择到期日期。"
+                : "到期日期格式无效，请使用日期选择器重新选择（格式 yyyy-MM-dd）。";
+            return;
+        }
+
+        _generating = true;
+        try
+        {
+            string code = LicenseCodeService.Generate(ProductCode, Config.LicenseName, Config.AssigneeName, expiryDate);
+            await OnGenerated.InvokeAsync(code);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "生成激活码失败：{ProductCode}", ProductCode);
+            _errorMessage = "生成激活码失败，请稍后重试或查看服务器日志。";
+        }
+        finally
+        {
+            _generating = false;
+        }
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

@@ -1,0 +1,51 @@
+<Modal Title="激活码生成成功" Eyebrow="Result" IsOpen="true" OnClose="CloseAsync">
+    <div class="result">
+        <p class="result-product">
+            <span class="result-product-label">产品</span>
+            <span class="result-product-name">@ProductName</span>
+        </p>
+        <p class="result-hint">请复制以下激活码，在软件激活窗口中选择「Activation Code」并粘贴使用。</p>
+
+        <div class="result-code-box">
+            <div class="result-code-bar">
+                <label class="result-code-label" for="@CodeFieldId">激活码</label>
+                <CopyButton Text="@Code" />
+            </div>
+            <textarea id="@CodeFieldId"
+                      class="result-code"
+                      rows="6"
+                      readonly
+                      spellcheck="false">@Code</textarea>
+        </div>
+
+        <div class="dialog-actions">
+            @if (OnRegenerate.HasDelegate)
+            {
+                <button type="button" class="btn btn-secondary" @onclick="RegenerateAsync">再生成</button>
+            }
+            <button type="button" class="btn" @onclick="CloseAsync">关闭</button>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    private readonly string _fieldPrefix = $"result-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ProductName { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnRegenerate { get; set; }
+
+    private string CodeFieldId => $"{_fieldPrefix}-code";
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private Task RegenerateAsync() => OnRegenerate.InvokeAsync();
+}

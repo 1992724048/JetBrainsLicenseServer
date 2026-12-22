@@ -1,0 +1,194 @@
+@page "/products"
+@inject ProductCatalog ProductCatalog
+@inject UserPreferences UserPreferences
+@inject IJSRuntime JS
+
+<PageTitle>产品 · JetBrains 激活助手</PageTitle>
+
+<div class="products">
+    <section class="container products-hero">
+        <p class="eyebrow">Products</p>
+        <h1 class="display">JetBrains 产品</h1>
+        <p class="lead">选择需要激活的 JetBrains 产品，设置到期时间后即可生成离线激活码。</p>
+    </section>
+
+    <section class="container products-browser" aria-label="产品列表">
+        <div class="products-toolbar">
+            <SearchBar Value="@_query"
+                       ValueChanged="HandleSearchChanged"
+                       Placeholder="搜索产品名称或产品代码"
+                       Label="搜索产品" />
+            <p class="products-count" aria-live="polite">@CountLabel</p>
+        </div>
+
+        @if (_filteredProducts.Count > 0)
+        {
+            <div class="products-grid">
+                @foreach (ProductInfo product in _filteredProducts)
+                {
+                    <ProductCard @key="product" Product="product" OnSelect="@(_ => SelectProduct(product))" />
+                }
+            </div>
+        }
+        else if (ProductCatalog.Products.Count == 0)
+        {
+            <div class="products-empty">
+                <p class="products-empty-title">暂无产品数据</p>
+                <p class="products-empty-hint">未加载到产品目录，请检查产品数据文件后重试。</p>
+            </div>
+        }
+        else
+        {
+            <div class="products-empty">
+                <p class="products-empty-title">没有匹配的产品</p>
+                <p class="products-empty-hint">没有找到与「@_query.Trim()」匹配的产品，请尝试其他关键词。</p>
+                <button type="button" class="btn btn-secondary" @onclick="ClearSearchAsync">清空搜索</button>
+            </div>
+        }
+    </section>
+</div>
+
+@if (_selectedProduct is not null)
+{
+    if (_licenseDialogOpen)
+    {
+        <LicenseDialog ProductName="@_selectedProduct.Name"
+                       ProductCode="@_selectedProduct.ProductCode"
+                       Config="_config"
+                       OnGenerated="HandleGenerated"
+                       OnClose="CloseLicenseDialog" />
+    }
+
+    if (_resultDialogOpen)
+    {
+        <ResultDialog Code="@_generatedCode"
+                      ProductName="@_selectedProduct.Name"
+                      OnRegenerate="HandleRegenerate"
+                      OnClose="CloseResultDialog" />
+    }
+}
+
+<ConfigDialog IsOpen="_configDialogOpen"
+              Config="_config"
+              OnSaved="HandleConfigSaved"
+              OnClose="CloseConfigDialog" />
+
+@code {
+    private string _query = string.Empty;
+    private IReadOnlyList<ProductInfo> _filteredProducts = [];
+    private UserConfig _config = new(string.Empty, string.Empty);
+    private ProductInfo? _selectedProduct;
+    private ProductInfo? _pendingProduct;
+    private bool _configDialogOpen;
+    private bool _licenseDialogOpen;
+    private bool _resultDialogOpen;
+    private string _generatedCode = string.Empty;
+
+    private string CountLabel => SearchRanking.Normalize(_query).Length == 0
+        ? $"共 {ProductCatalog.Products.Count} 个产品"
+        : $"找到 {_filteredProducts.Count} 个产品";
+
+    protected override void OnInitialized()
+    {
+        _filteredProducts = ProductCatalog.Products;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _config = await UserPreferences.GetAsync();
+        }
+        catch (JSException)
+        {
+            // 电路断开等 JS 不可用场景：按未配置处理，点击产品时再引导配置
+            _config = new UserConfig(string.Empty, string.Empty);
+        }
+
+        StateHasChanged();
+    }
+
+    private void HandleSearchChanged(string query)
+    {
+        _query = query ?? string.Empty;
+        _filteredProducts = SearchRanking.FilterAndSort(
+            ProductCatalog.Products,
+            _query,
+            static product => new SearchFields(product.Name, null, product.ProductCode, null));
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        _query = string.Empty;
+        _filteredProducts = ProductCatalog.Products;
+        try
+        {
+            await JS.InvokeAsync<bool>("jls.focusSelector", ".search-bar-input");
+        }
+        catch (JSException)
+        {
+            // 电路断开等 JS 不可用场景：仅清空搜索词，不中断交互
+        }
+    }
+
+    private void SelectProduct(ProductInfo product)
+    {
+        if (_config.IsConfigured)
+        {
+            _selectedProduct = product;
+            _licenseDialogOpen = true;
+            return;
+        }
+
+        _pendingProduct = product;
+        _configDialogOpen = true;
+    }
+
+    private void HandleConfigSaved(UserConfig config)
+    {
+        _config = config;
+        _configDialogOpen = false;
+
+        if (_pendingProduct is null)
+        {
+            return;
+        }
+
+        _selectedProduct = _pendingProduct;
+        _pendingProduct = null;
+        _licenseDialogOpen = true;
+    }
+
+    private void CloseConfigDialog()
+    {
+        _pendingProduct = null;
+        _configDialogOpen = false;
+    }
+
+    private void HandleGenerated(string code)
+    {
+        _licenseDialogOpen = false;
+        _generatedCode = code;
+        _resultDialogOpen = true;
+    }
+
+    private void CloseLicenseDialog() => _licenseDialogOpen = false;
+
+    private void HandleRegenerate()
+    {
+        _resultDialogOpen = false;
+        _generatedCode = string.Empty;
+        _licenseDialogOpen = true;
+    }
+
+    private void CloseResultDialog()
+    {
+        _resultDialogOpen = false;
+        _generatedCode = string.Empty;
+    }
+}
