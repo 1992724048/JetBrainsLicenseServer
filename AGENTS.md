@@ -29,6 +29,7 @@ JetBrainsLicenseServer/
 ├─ .gitignore
 ├─ src/
 │  ├─ JetBrainsLicenseServer.Core/       # 领域逻辑类库
+│  │  ├─ Certificates/                    # CertificateService、CertificateSnapshot、CertificateBuilder
 │  │  └─ Storage/                        # ExternalPaths.cs、SeedBootstrapper.cs
 │  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
 │     ├─ Program.cs
@@ -42,11 +43,12 @@ JetBrainsLicenseServer/
 │     └─ wwwroot/
 └─ tests/
    └─ JetBrainsLicenseServer.Tests/      # xUnit 测试
+      ├─ Certificates/                    # CertificateServiceTests
       ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
       └─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）
 ```
 
-后续任务将按设计文档补充 `Core` 下的 `Licensing/`、`Certificates/`、`Protocol/`、`Data/`、`Agent/`，`Web` 下的 `Controllers/`、`wwwroot/{css,fonts,js,img}` 等目录。
+后续任务将按设计文档补充 `Core` 下的 `Licensing/`、`Protocol/`、`Data/`、`Agent/`，`Web` 下的 `Controllers/`、`wwwroot/{css,fonts,js,img}` 等目录。
 
 ## Build
 
@@ -75,7 +77,7 @@ JetBrainsLicenseServer/
 
 | 项目 | 依赖 |
 | --- | --- |
-| Core | 无（仅 .NET 10 BCL） |
+| Core | `Microsoft.Extensions.Logging.Abstractions` 10.0.16（日志抽象） |
 | Web | 项目引用 Core |
 | Tests | 项目引用 Core、Web；`xunit` 2.9.3、`xunit.runner.visualstudio` 3.1.4、`Microsoft.NET.Test.Sdk` 17.14.1、`coverlet.collector` 6.0.4 |
 
