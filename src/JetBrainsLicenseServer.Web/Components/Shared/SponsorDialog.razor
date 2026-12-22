@@ -1,0 +1,80 @@
+@using System.Globalization
+
+<Modal Title="扫码赞助" Eyebrow="Sponsor" IsOpen="true" OnClose="CloseAsync">
+    <div class="sponsor-dialog">
+        <div class="sponsor-dialog-info">
+            <p class="sponsor-dialog-thanks">感谢您的支持</p>
+            <p class="sponsor-dialog-amount">@AmountLabel</p>
+        </div>
+
+        <figure class="sponsor-qr">
+            <div class="sponsor-qr-frame">
+                <img class="sponsor-qr-image"
+                     src="@QrCodePath"
+                     alt="@($"{PaymentTypeText}收款码")"
+                     width="379"
+                     height="426" />
+            </div>
+            <figcaption class="sponsor-qr-tip">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <rect x="7" y="2" width="10" height="20" rx="2" />
+                    <path d="M11 18h2" />
+                </svg>
+                <span>长按保存二维码到手机相册</span>
+            </figcaption>
+        </figure>
+
+        <div class="sponsor-methods" role="group" aria-label="支付方式">
+            <button type="button"
+                    class="sponsor-method@(IsWeChat ? " is-active" : string.Empty)"
+                    aria-pressed="@(IsWeChat ? "true" : "false")"
+                    @onclick="SelectWeChat">
+                <span class="sponsor-method-mark" aria-hidden="true">微</span>
+                <span>微信支付</span>
+            </button>
+            <button type="button"
+                    class="sponsor-method@(IsWeChat ? string.Empty : " is-active")"
+                    aria-pressed="@(IsWeChat ? "false" : "true")"
+                    @onclick="SelectAlipay">
+                <span class="sponsor-method-mark" aria-hidden="true">支</span>
+                <span>支付宝</span>
+            </button>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    private const string PaymentWeChat = "wx";
+    private const string PaymentAlipay = "zfb";
+
+    private string _paymentType = PaymentWeChat;
+
+    [Parameter, EditorRequired]
+    public string TierName { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public int? Amount { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    private bool IsWeChat => _paymentType == PaymentWeChat;
+
+    private string AmountKey => Amount is null
+        ? "zdy"
+        : Amount.Value.ToString(CultureInfo.InvariantCulture);
+
+    private string AmountLabel => Amount is null
+        ? "自定义金额支持"
+        : $"{TierName} - ¥{Amount.Value.ToString(CultureInfo.InvariantCulture)}";
+
+    private string PaymentTypeText => IsWeChat ? "微信支付" : "支付宝支付";
+
+    private string QrCodePath => $"/img/sponsor/{_paymentType}/{AmountKey}.png";
+
+    private void SelectWeChat() => _paymentType = PaymentWeChat;
+
+    private void SelectAlipay() => _paymentType = PaymentAlipay;
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}
