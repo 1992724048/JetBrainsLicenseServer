@@ -8,3 +8,4 @@ logs/
 publish/
 .vs/
 *.user
+_ReSharper.Caches/
