@@ -3,7 +3,7 @@
 JetBrains 系列产品许可证服务器（.NET 10 / ASP.NET Core 10 + Blazor Web App），由原 Java 17 / Spring Boot 版重构为无窗口的 Windows 服务应用。
 
 - 保留原版除 JRebel 外的全部 HTTP 功能、协议与 `external/` 数据兼容，旧激活码与既有密钥可继续使用。
-- 默认监听 `http://0.0.0.0:10768`，自带 Web 管理界面（首页、产品、插件、赞助）与可控的深浅主题。
+- 默认监听 `http://0.0.0.0:10768`，自带 Web 管理界面（首页、产品、插件）与可控的深浅主题。
 - **不包含 JRebel 相关功能**：`/guid`、`/jrebel/*`、`/agent/leases*` 均未实现（返回 404）。
 
 ## 功能特性
@@ -13,7 +13,7 @@ JetBrains 系列产品许可证服务器（.NET 10 / ASP.NET Core 10 + Blazor We
 - 证书体系：首次启动自动生成 RSA 4096 密钥与证书链（`external/certificate/`），与既有文件格式一致。
 - 产品与插件数据：内置 20 条产品、1009 条插件种子；插件列表支持后台定时刷新（启动时一次 + 每日 12:00）。
 - ja-netfilter 工具包：自动生成 `power.conf` / `xbase64.conf` 并重新打包，经 `/ja-netfilter` 下载。
-- Web 界面：首页（当前配置、下载、激活方式）、产品页、插件页、赞助页；本地字体与资源，无任何外部 CDN 引用。
+- Web 界面：首页（当前配置、下载、激活方式）、产品页、插件页；本地字体与资源，无任何外部 CDN 引用。
 - 部署形态：Windows 服务（`--install` / `--uninstall` 命令）或控制台直接运行；日志写入 `logs/`，按天滚动、保留 30 天。
 
 ## 环境要求
@@ -162,7 +162,7 @@ external/
 | GET | `/api/plugins` | 插件列表（JSON） |
 | GET | `/api/downloadAgent` | 302 跳转到 `/ja-netfilter` |
 | GET | `/ja-netfilter` | 下载 `ja-netfilter.zip`（`Content-Disposition: attachment; filename=ja-netfilter.zip`） |
-| GET | `/`、`/products`、`/plugins`、`/sponsor` | Web 界面页面 |
+| GET | `/`、`/products`、`/plugins` | Web 界面页面 |
 
 说明：
 

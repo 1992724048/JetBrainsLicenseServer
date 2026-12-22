@@ -25,7 +25,6 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
     [InlineData("/")]
     [InlineData("/products")]
     [InlineData("/plugins")]
-    [InlineData("/sponsor")]
     public async Task GetPage_ServesHtmlShellWithoutExternalCdn(string path)
     {
         HttpResponseMessage response = await _client.GetAsync(path);
@@ -86,13 +85,11 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
         string componentsCss = await _client.GetStringAsync("/css/components.css");
         string productsCss = await _client.GetStringAsync("/css/products.css");
         string pluginsCss = await _client.GetStringAsync("/css/plugins.css");
-        string sponsorCss = await _client.GetStringAsync("/css/sponsor.css");
 
         Assert.Contains("prefers-reduced-motion: reduce", appCss, StringComparison.Ordinal);
         Assert.Contains("html[data-theme=\"dark\"] .theme-icon-dark", componentsCss, StringComparison.Ordinal);
         Assert.Contains("@media (max-width: 720px)", productsCss, StringComparison.Ordinal);
         Assert.Contains("@media (max-width: 720px)", pluginsCss, StringComparison.Ordinal);
-        Assert.Contains("@media (max-width: 720px)", sponsorCss, StringComparison.Ordinal);
     }
 
     private static int CountOccurrences(string text, string value)
