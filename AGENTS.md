@@ -31,6 +31,7 @@ JetBrainsLicenseServer/
 │  ├─ JetBrainsLicenseServer.Core/       # 领域逻辑类库
 │  │  ├─ Certificates/                    # CertificateService、CertificateSnapshot、CertificateBuilder
 │  │  ├─ Licensing/                       # LicenseCodeGenerator、LicensePart、LicenseProduct
+│  │  ├─ Protocol/                       # LicenseServerConstants、LicenseServerResponses、LicenseServerSignatures、LicenseServerXml
 │  │  └─ Storage/                        # ExternalPaths.cs、SeedBootstrapper.cs
 │  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
 │     ├─ Program.cs
@@ -46,11 +47,12 @@ JetBrainsLicenseServer/
    └─ JetBrainsLicenseServer.Tests/      # xUnit 测试
       ├─ Certificates/                    # CertificateServiceTests
       ├─ Licensing/                       # LicenseCodeGeneratorTests
+      ├─ Protocol/                        # LicenseServerProtocolTests
       ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
       └─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、CertTestUtil
 ```
 
-后续任务将按设计文档补充 `Core` 下的 `Protocol/`、`Data/`、`Agent/`，`Web` 下的 `Controllers/`、`wwwroot/{css,fonts,js,img}` 等目录。
+后续任务将按设计文档补充 `Core` 下的 `Data/`、`Agent/`，`Web` 下的 `Controllers/`、`wwwroot/{css,fonts,js,img}` 等目录。
 
 ## Build
 
