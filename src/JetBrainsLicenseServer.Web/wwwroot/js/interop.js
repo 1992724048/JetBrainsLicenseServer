@@ -213,7 +213,8 @@
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
         const active = document.activeElement;
-        const inside = dialog.contains(active);
+        // 容器本身（tabindex="-1"）承接弹窗空白处点击，视为陷阱外，避免 Shift+Tab 逃逸
+        const inside = dialog.contains(active) && active !== dialog;
         if (event.shiftKey) {
             if (!inside || active === first) {
                 event.preventDefault();

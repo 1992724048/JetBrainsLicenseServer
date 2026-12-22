@@ -264,8 +264,8 @@ html[data-theme="dark"] .theme-icon-dark {
 .terminal-block-bar .copy-btn::after {
     content: "";
     position: absolute;
-    /* 视觉高度 26px，扩展热区到 44px（上 4 + 下 14），不被区块圆角裁剪 */
-    inset: -4px -2px -14px;
+    /* 视觉高度 26px，扩展热区到 44px（上 3 + 下 15），上沿留在区块内不被 overflow 裁剪 */
+    inset: -3px -2px -15px;
 }
 
 .terminal-block-bar .copy-btn {
