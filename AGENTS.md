@@ -30,7 +30,7 @@ JetBrainsLicenseServer/
 ├─ src/
 │  ├─ JetBrainsLicenseServer.Core/       # 领域逻辑类库
 │  │  ├─ Certificates/                    # CertificateService、CertificateSnapshot、CertificateBuilder
-│  │  ├─ Data/                            # ProductInfo、PluginInfo、ProductCatalog、PluginCatalog
+│  │  ├─ Data/                            # ProductInfo、PluginInfo、ProductCatalog、PluginCatalog、PluginApiClient、PluginRefreshService、PluginRefreshOptions
 │  │  ├─ Licensing/                       # LicenseCodeGenerator、LicenseCodeService、LicensePart、LicenseProduct
 │  │  ├─ Protocol/                       # LicenseServerConstants、LicenseServerResponses、LicenseServerSignatures、LicenseServerXml
 │  │  └─ Storage/                        # ExternalPaths.cs、SeedBootstrapper.cs
@@ -47,11 +47,11 @@ JetBrainsLicenseServer/
 └─ tests/
    └─ JetBrainsLicenseServer.Tests/      # xUnit 测试
       ├─ Certificates/                    # CertificateServiceTests
-      ├─ Data/                            # CatalogTests
+      ├─ Data/                            # CatalogTests、PluginApiClientTests、PluginRefreshServiceTests
       ├─ Licensing/                       # LicenseCodeGeneratorTests、LicenseCodeServiceTests
       ├─ Protocol/                        # LicenseServerProtocolTests
       ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
-      └─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、CertTestUtil
+      └─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、CertTestUtil、FakePluginApiClient、RecordingLogger
 ```
 
 后续任务将按设计文档补充 `Core` 下的 `Agent/`，`Web` 下的 `Controllers/`、`wwwroot/{css,fonts,js,img}` 等目录。
