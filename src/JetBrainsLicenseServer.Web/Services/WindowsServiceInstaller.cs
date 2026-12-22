@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Versioning;
@@ -59,7 +60,7 @@ public static class WindowsServiceInstaller
 
     public static string? ResolveExePath()
     {
-        return ResolveExePath(Environment.ProcessPath, Assembly.GetEntryAssembly()?.Location);
+        return ResolveExePath(Environment.ProcessPath, GetEntryAssemblyLocation());
     }
 
     internal static ServiceCommand ParseCommand(string[] args)
@@ -112,6 +113,13 @@ public static class WindowsServiceInstaller
         }
 
         return string.IsNullOrWhiteSpace(entryAssemblyLocation) ? null : entryAssemblyLocation;
+    }
+
+    [UnconditionalSuppressMessage("SingleFile", "IL3000",
+        Justification = "仅 dotnet 宿主托管 dll 时使用入口程序集路径；单文件发布下 ProcessPath 为 exe，不进入该回退")]
+    private static string? GetEntryAssemblyLocation()
+    {
+        return Assembly.GetEntryAssembly()?.Location;
     }
 
     private static bool IsDotNetHost(string processPath)
@@ -274,6 +282,7 @@ public static class WindowsServiceInstaller
             if (!process.WaitForExit(timeoutMilliseconds))
             {
                 bool terminated = TerminateProcess(process);
+                ObserveReadTasks(standardOutputTask, standardErrorTask, terminated);
                 string terminationNote = terminated
                     ? "已终止子进程。"
                     : "终止子进程失败，请手动结束该进程。";
@@ -291,6 +300,35 @@ public static class WindowsServiceInstaller
         {
             return ScResult.Failure($"无法执行 {executableFileName}：{exception.Message}");
         }
+    }
+
+    private static void ObserveReadTasks(Task<string> standardOutputTask, Task<string> standardErrorTask, bool waitForCompletion)
+    {
+        Task reads = Task.WhenAll(standardOutputTask, standardErrorTask);
+        if (waitForCompletion)
+        {
+            try
+            {
+                if (reads.Wait(ProcessTerminationWaitMilliseconds))
+                {
+                    return;
+                }
+            }
+            catch (AggregateException)
+            {
+                // 子进程终止后管道关闭导致的读取异常，已在此处观察到
+                return;
+            }
+        }
+
+        _ = reads.ContinueWith(
+            static task =>
+            {
+                _ = task.Exception;
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     private static bool TerminateProcess(Process process)

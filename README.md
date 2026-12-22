@@ -29,8 +29,8 @@ dotnet test JetBrainsLicenseServer.sln
 ```
 
 - 构建启用 `TreatWarningsAsErrors`，要求 0 警告、0 错误。
-- 测试为 xUnit（单元 + `WebApplicationFactory` 集成测试），要求全绿。
-- 前端互操作脚本另有 node 测试（可选，环境有 node 时运行）：`node --test tests/js/interop.test.mjs`。
+- 测试为 xUnit（单元 + `WebApplicationFactory` 集成测试），是交付门禁，要求全绿。
+- 前端互操作脚本另有 node 测试（环境有 node 时运行，要求全绿）：`node --test tests/js/interop.test.mjs`。
 
 ## 发布
 
