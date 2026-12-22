@@ -19,6 +19,7 @@ public sealed class TestWebAppFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("Storage:ExternalRoot", ExternalRoot);
         builder.UseSetting("Storage:SeedRoot", TempExternal.TestSeedDirectory);
+        builder.UseSetting("Plugins:RefreshEnabled", "false");
     }
 
     protected override void Dispose(bool disposing)

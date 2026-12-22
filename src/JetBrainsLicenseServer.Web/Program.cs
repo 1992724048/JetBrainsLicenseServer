@@ -57,6 +57,7 @@ builder.Services.AddHttpClient<IPluginApiClient, PluginApiClient>((serviceProvid
     client.Timeout = TimeSpan.FromMilliseconds(Math.Max(1, refreshOptions.TimeoutMs));
 });
 builder.Services.AddSingleton<PluginRefreshService>();
+builder.Services.AddHostedService<PluginRefreshWorker>();
 builder.Services.AddSingleton(serviceProvider => new JaNetfilterPackager(
     serviceProvider.GetRequiredService<ExternalPaths>(),
     serviceProvider.GetRequiredService<CertificateService>(),
