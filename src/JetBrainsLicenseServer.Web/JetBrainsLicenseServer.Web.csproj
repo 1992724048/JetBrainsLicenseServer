@@ -4,6 +4,12 @@
     <ProjectReference Include="..\JetBrainsLicenseServer.Core\JetBrainsLicenseServer.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Seed\**\*" Exclude="Seed\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

@@ -29,17 +29,24 @@ JetBrainsLicenseServer/
 ├─ .gitignore
 ├─ src/
 │  ├─ JetBrainsLicenseServer.Core/       # 领域逻辑类库
+│  │  └─ Storage/                        # ExternalPaths.cs、SeedBootstrapper.cs
 │  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
 │     ├─ Program.cs
 │     ├─ Components/                     # App.razor、Routes.razor、Layout/、Pages/
 │     ├─ Properties/launchSettings.json
+│     ├─ Seed/                           # external 初始种子（随构建/发布复制到输出 Seed/）
+│     │  ├─ data/                        # product.json（20 条）、plugin.json（1009 条）
+│     │  ├─ certificate/                 # code-root.key、server-root.key
+│     │  └─ agent/                       # ja-netfilter.zip
 │     ├─ appsettings.json
 │     └─ wwwroot/
 └─ tests/
    └─ JetBrainsLicenseServer.Tests/      # xUnit 测试
+      ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
+      └─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）
 ```
 
-后续任务将按设计文档补充 `Core` 下的 `Licensing/`、`Certificates/`、`Protocol/`、`Data/`、`Agent/`、`Storage/`，`Web` 下的 `Controllers/`、`Seed/`、`wwwroot/{css,fonts,js,img}` 等目录。
+后续任务将按设计文档补充 `Core` 下的 `Licensing/`、`Certificates/`、`Protocol/`、`Data/`、`Agent/`，`Web` 下的 `Controllers/`、`wwwroot/{css,fonts,js,img}` 等目录。
 
 ## Build
 

@@ -23,4 +23,8 @@
     <ProjectReference Include="..\..\src\JetBrainsLicenseServer.Web\JetBrainsLicenseServer.Web.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\..\src\JetBrainsLicenseServer.Web\Seed\**\*" Link="TestSeed\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
