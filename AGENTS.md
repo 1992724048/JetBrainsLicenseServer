@@ -34,6 +34,7 @@ JetBrainsLicenseServer/
 │  │  ├─ Data/                            # ProductInfo、PluginInfo、ProductCatalog、PluginCatalog、PluginApiClient、PluginRefreshService、PluginRefreshOptions
 │  │  ├─ Licensing/                       # LicenseCodeGenerator、LicenseCodeService、LicensePart、LicenseProduct
 │  │  ├─ Protocol/                       # LicenseServerConstants、LicenseServerResponses、LicenseServerSignatures、LicenseServerXml
+│  │  ├─ Search/                         # SearchFields、SearchRanking
 │  │  └─ Storage/                        # ExternalPaths.cs、SeedBootstrapper.cs
 │  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
 │     ├─ Program.cs
@@ -52,6 +53,7 @@ JetBrainsLicenseServer/
       ├─ Data/                            # CatalogTests、PluginApiClientTests、PluginRefreshServiceTests
       ├─ Licensing/                       # LicenseCodeGeneratorTests、LicenseCodeServiceTests
       ├─ Protocol/                        # LicenseServerProtocolTests
+      ├─ Search/                          # SearchRankingTests
       ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
       └─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、CertTestUtil、FakePluginApiClient、RecordingLogger
 ```
