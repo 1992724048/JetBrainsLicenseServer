@@ -30,6 +30,7 @@ dotnet test JetBrainsLicenseServer.sln
 
 - 构建启用 `TreatWarningsAsErrors`，要求 0 警告、0 错误。
 - 测试为 xUnit（单元 + `WebApplicationFactory` 集成测试），要求全绿。
+- 前端互操作脚本另有 node 测试（可选，环境有 node 时运行）：`node --test tests/js/interop.test.mjs`。
 
 ## 发布
 
@@ -163,10 +164,10 @@ external/
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET / POST | `/rpc/obtainTicket.action` | 获取租约票据；参数 `hostName`、`machineId`、`salt`（query 或表单） |
-| GET / POST | `/rpc/ping.action` | 心跳检测；同上参数 |
-| GET / POST | `/rpc/prolongTicket.action` | 续期票据；同上参数 |
-| GET / POST | `/rpc/releaseTicket.action` | 释放票据；同上参数 |
+| 任意 HTTP 方法 | `/rpc/obtainTicket.action` | 获取租约票据；参数 `hostName`、`machineId`、`salt`（query 或表单） |
+| 任意 HTTP 方法 | `/rpc/ping.action` | 心跳检测；同上参数 |
+| 任意 HTTP 方法 | `/rpc/prolongTicket.action` | 续期票据；同上参数 |
+| 任意 HTTP 方法 | `/rpc/releaseTicket.action` | 释放票据；同上参数 |
 | GET | `/license-code/generate` | 生成激活码；query `productCode`（可选）、`licenseeName`、`assigneeName`、`expiryDate`（`yyyy-MM-dd`） |
 | POST | `/license-code/generate` | 生成激活码；JSON body `{ "licenseName", "assigneeName", "expiryDate", "productCode"? }` |
 | GET | `/api/generateLicense` | 同 GET `/license-code/generate` |
@@ -180,7 +181,9 @@ external/
 说明：
 
 - `/rpc/*` 响应为 `text/xml; charset=UTF-8`，正文是带 `<!-- SHA1withRSA-... -->` 签名注释的 XML。
+- `/rpc/*` 四个端点不限 HTTP 方法（路由未限定方法，GET / POST 等任意 HTTP 方法均可）；参数经 query 或表单提交。
 - `/license-code/generate`、`/api/generateLicense`、`/api/generatePluginLicense` 成功响应为 `text/plain; charset=UTF-8` 的激活码文本；必填参数缺失或 `expiryDate` 非 `yyyy-MM-dd` 返回 400 及文本错误说明。
+- `/license-code/generate` 的 GET 与 POST 字段命名不同：GET 用 query `licenseeName`，POST 的 JSON 字段为 `licenseName`（两者均指许可证名称；`assigneeName`、`expiryDate`、`productCode` 两者一致）；`/api/generateLicense`、`/api/generatePluginLicense` 等 GET 接口同样使用 `licenseeName`。
 - `productCode` 为空时按全部产品与插件的产品代码合并生成。
 - 已移除 JRebel 接口：`/guid`、`/jrebel/leases`、`/jrebel/leases/1`、`/jrebel/validate-connection`、`/agent/leases`、`/agent/leases/1` 均返回 404。
 - CORS 全开（任意来源、任意方法、任意请求头）。
