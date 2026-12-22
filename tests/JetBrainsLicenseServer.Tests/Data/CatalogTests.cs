@@ -42,6 +42,27 @@ public sealed class CatalogTests
     }
 
     [Fact]
+    public void ProductCatalog_FiltersNullJsonElements()
+    {
+        using var temp = new TempExternal(seed: false);
+        WriteFile(
+            temp.Paths.ProductJsonPath,
+            """
+            [
+              null,
+              { "name": "Valid", "productCode": "VAL", "iconClass": "icon-valid" },
+              null
+            ]
+            """);
+
+        ProductCatalog catalog = new(temp.Paths, NullLogger<ProductCatalog>.Instance);
+
+        ProductInfo product = Assert.Single(catalog.Products);
+        Assert.Equal("Valid", product.Name);
+        Assert.Equal(["VAL"], catalog.GetProductCodes());
+    }
+
+    [Fact]
     public void ProductCatalog_MissingFile_ReturnsEmptyListAndLogsWarning()
     {
         using var temp = new TempExternal(seed: false);
@@ -118,6 +139,46 @@ public sealed class CatalogTests
         Assert.Null(catalog.FindProductCode("025828"));
         Assert.Null(catalog.FindProductCode("999999999"));
         Assert.Null(catalog.FindProductCode("not-a-number"));
+    }
+
+    [Fact]
+    public void PluginCatalog_FiltersNullJsonElements()
+    {
+        using var temp = new TempExternal(seed: false);
+        WriteFile(
+            temp.Paths.PluginJsonPath,
+            """
+            [
+              null,
+              { "id": 42, "productCode": "P42", "name": "Valid", "pricingModel": "PAID", "icon": "" },
+              null
+            ]
+            """);
+
+        PluginCatalog catalog = new(temp.Paths, NullLogger<PluginCatalog>.Instance);
+
+        PluginInfo plugin = Assert.Single(catalog.Plugins);
+        Assert.Equal(42, plugin.Id);
+        Assert.Equal("P42", catalog.FindProductCode("42"));
+        Assert.Equal(["P42"], catalog.GetProductCodes());
+    }
+
+    [Fact]
+    public void PluginCatalog_FindProductCode_WithDuplicateIds_ReturnsFirstEntry()
+    {
+        using var temp = new TempExternal(seed: false);
+        WriteFile(
+            temp.Paths.PluginJsonPath,
+            """
+            [
+              { "id": 7, "productCode": "FIRST", "name": "First", "pricingModel": "PAID", "icon": "" },
+              { "id": 7, "productCode": "SECOND", "name": "Second", "pricingModel": "PAID", "icon": "" }
+            ]
+            """);
+
+        PluginCatalog catalog = new(temp.Paths, NullLogger<PluginCatalog>.Instance);
+
+        Assert.Equal("FIRST", catalog.FindProductCode("7"));
     }
 
     [Fact]

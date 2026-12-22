@@ -79,53 +79,54 @@ public sealed class CertificateService
 
     private void GenerateCertificates()
     {
-        Directory.CreateDirectory(_paths.CertificateDirectory);
+        byte[] authorityKeyIdentifier = ReadAuthorityKeyIdentifier();
 
         using RSA key = RSA.Create(RsaKeySizeBits);
-        File.WriteAllText(_paths.PrivateKeyPath, key.ExportPkcs8PrivateKeyPem());
-        File.WriteAllText(_paths.PublicKeyPath, key.ExportSubjectPublicKeyInfoPem());
-
-        byte[] authorityKeyIdentifier = ReadAuthorityKeyIdentifier();
         byte[] subjectKeyIdentifier = CertificateBuilder.ComputeKeyIdentifier(key);
 
         DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         DateTimeOffset notBefore = now.AddDays(-1);
-        DateTimeOffset notAfter = notBefore.AddYears(ValidityYears);
+        DateTimeOffset notAfter = now.AddYears(ValidityYears);
 
-        WriteCertificate(
-            _paths.CodeCaPath,
-            CertificateBuilder.Build(
-                CodeCaIssuerCommonName,
-                ApplicationSubjectCommonName,
-                key,
-                notBefore,
-                notAfter,
-                CurrentSerialNumber()));
-
-        WriteCertificate(
-            _paths.ServerCaPath,
-            CertificateBuilder.Build(
-                LicenseServersCaIssuerCommonName,
-                ApplicationSubjectCommonName,
-                key,
-                notBefore,
-                notAfter,
-                CurrentSerialNumber()));
-
+        byte[] codeCaCertificate = CertificateBuilder.Build(
+            CodeCaIssuerCommonName,
+            ApplicationSubjectCommonName,
+            key,
+            notBefore,
+            notAfter,
+            CurrentSerialNumber());
+        byte[] serverCaCertificate = CertificateBuilder.Build(
+            LicenseServersCaIssuerCommonName,
+            ApplicationSubjectCommonName,
+            key,
+            notBefore,
+            notAfter,
+            CurrentSerialNumber());
         X509Extension[] serverChildExtensions = CertificateBuilder.CreateServerChildExtensions(
             authorityKeyIdentifier,
             subjectKeyIdentifier,
             LicenseServerSubjectCommonName);
-        WriteCertificate(
-            _paths.ServerChildCaPath,
-            CertificateBuilder.Build(
-                LicenseServersCaIssuerCommonName,
-                LicenseServerSubjectCommonName,
-                key,
-                notBefore,
-                notAfter,
-                CurrentSerialNumber(),
-                serverChildExtensions));
+        byte[] serverChildCertificate = CertificateBuilder.Build(
+            LicenseServersCaIssuerCommonName,
+            LicenseServerSubjectCommonName,
+            key,
+            notBefore,
+            notAfter,
+            CurrentSerialNumber(),
+            serverChildExtensions);
+
+        string privateKeyPem = NormalizePemLineEndings(key.ExportPkcs8PrivateKeyPem());
+        string publicKeyPem = NormalizePemLineEndings(key.ExportSubjectPublicKeyInfoPem());
+        string codeCaPem = EncodeCertificatePem(codeCaCertificate);
+        string serverCaPem = EncodeCertificatePem(serverCaCertificate);
+        string serverChildPem = EncodeCertificatePem(serverChildCertificate);
+
+        Directory.CreateDirectory(_paths.CertificateDirectory);
+        File.WriteAllText(_paths.PrivateKeyPath, privateKeyPem);
+        File.WriteAllText(_paths.PublicKeyPath, publicKeyPem);
+        File.WriteAllText(_paths.CodeCaPath, codeCaPem);
+        File.WriteAllText(_paths.ServerCaPath, serverCaPem);
+        File.WriteAllText(_paths.ServerChildCaPath, serverChildPem);
     }
 
     private byte[] ReadAuthorityKeyIdentifier()
@@ -147,9 +148,14 @@ public sealed class CertificateService
         return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     }
 
-    private static void WriteCertificate(string path, byte[] derBytes)
+    private static string EncodeCertificatePem(byte[] derBytes)
     {
-        File.WriteAllText(path, PemEncoding.WriteString("CERTIFICATE", derBytes));
+        return NormalizePemLineEndings(PemEncoding.WriteString("CERTIFICATE", derBytes));
+    }
+
+    private static string NormalizePemLineEndings(string pem)
+    {
+        return pem.ReplaceLineEndings("\r\n");
     }
 
     private static byte[] ReadCertificateDer(string path)

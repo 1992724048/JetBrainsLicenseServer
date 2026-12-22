@@ -12,11 +12,25 @@ public sealed class LicenseCodeGeneratorTests
 {
     private const string ExpectedMetadata = "0120230914PSAX000005";
 
+    // 共享一次 RSA-4096 密钥与证书生成（进程级夹具不 Dispose，避免逐个测试重生成拖慢套件）
+    private static readonly Lazy<SharedFixture> _sharedFixture = new(
+        () =>
+        {
+            TempExternal temp = new();
+            CertificateService certificates = new(temp.Paths, NullLogger<CertificateService>.Instance);
+            certificates.EnsureCertificates();
+            return new SharedFixture(temp, new LicenseCodeGenerator(certificates));
+        },
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static LicenseCodeGenerator Generator => _sharedFixture.Value.Generator;
+
+    private static TempExternal SharedTemp => _sharedFixture.Value.Temp;
+
     [Fact]
     public void Generate_ProducesFourSegmentCode_WithVerifiableSignature()
     {
-        using var temp = new TempExternal();
-        LicenseCodeGenerator generator = CreateGenerator(temp);
+        LicenseCodeGenerator generator = Generator;
 
         string code = generator.Generate(["II"], "BlueSky Technology", "张三", new DateOnly(2027, 12, 22));
 
@@ -46,17 +60,16 @@ public sealed class LicenseCodeGeneratorTests
 
         byte[] signature = Convert.FromBase64String(parts[2]);
         using RSA publicKey = RSA.Create();
-        publicKey.ImportFromPem(File.ReadAllText(temp.Paths.PublicKeyPath));
+        publicKey.ImportFromPem(File.ReadAllText(SharedTemp.Paths.PublicKeyPath));
         Assert.True(publicKey.VerifyData(jsonBytes, signature, HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1));
 
-        Assert.Equal(Convert.ToBase64String(CertTestUtil.ReadCertDer(temp.Paths.CodeCaPath)), parts[3]);
+        Assert.Equal(Convert.ToBase64String(CertTestUtil.ReadCertDer(SharedTemp.Paths.CodeCaPath)), parts[3]);
     }
 
     [Fact]
     public void Generate_UsesSameExpiryForEveryProduct()
     {
-        using var temp = new TempExternal();
-        LicenseCodeGenerator generator = CreateGenerator(temp);
+        LicenseCodeGenerator generator = Generator;
 
         string code = generator.Generate(["II", "PS"], "BlueSky Technology", "张三", new DateOnly(2026, 1, 5));
 
@@ -75,8 +88,7 @@ public sealed class LicenseCodeGeneratorTests
     [Fact]
     public void Generate_EscapesSpecialCharactersInLicenseeName()
     {
-        using var temp = new TempExternal();
-        LicenseCodeGenerator generator = CreateGenerator(temp);
+        LicenseCodeGenerator generator = Generator;
         const string licenseeName = "张三 \"AI\" & <Co>";
 
         string code = generator.Generate(["II"], licenseeName, "李四 & <Dev>", new DateOnly(2027, 12, 22));
@@ -94,8 +106,7 @@ public sealed class LicenseCodeGeneratorTests
     [Fact]
     public void Generate_ProducesDistinctLicenseIds_AcrossCalls()
     {
-        using var temp = new TempExternal();
-        LicenseCodeGenerator generator = CreateGenerator(temp);
+        LicenseCodeGenerator generator = Generator;
         DateOnly expiryDate = new(2027, 12, 22);
 
         string first = generator.Generate(["II"], "BlueSky Technology", "张三", expiryDate);
@@ -111,8 +122,7 @@ public sealed class LicenseCodeGeneratorTests
     [Fact]
     public void Generate_WithNoProducts_SerializesEmptyProductsArray()
     {
-        using var temp = new TempExternal();
-        LicenseCodeGenerator generator = CreateGenerator(temp);
+        LicenseCodeGenerator generator = Generator;
 
         string code = generator.Generate([], "BlueSky Technology", "张三", new DateOnly(2027, 12, 22));
 
@@ -123,20 +133,22 @@ public sealed class LicenseCodeGeneratorTests
     [Fact]
     public void Generate_RejectsNullArguments()
     {
-        using var temp = new TempExternal();
-        LicenseCodeGenerator generator = CreateGenerator(temp);
+        LicenseCodeGenerator generator = Generator;
         DateOnly expiryDate = new(2027, 12, 22);
 
         Assert.Throws<ArgumentNullException>(() => generator.Generate(null!, "BlueSky", "张三", expiryDate));
         Assert.Throws<ArgumentNullException>(() => generator.Generate(["II"], null!, "张三", expiryDate));
-        Assert.Throws<ArgumentNullException>(() => generator.Generate(["II"], "BlueSky", null!, expiryDate));
     }
 
-    private static LicenseCodeGenerator CreateGenerator(TempExternal temp)
+    [Fact]
+    public void Generate_WithNullAssigneeName_ThrowsArgumentNullException()
     {
-        CertificateService certificates = new(temp.Paths, NullLogger<CertificateService>.Instance);
-        certificates.EnsureCertificates();
-        return new LicenseCodeGenerator(certificates);
+        LicenseCodeGenerator generator = Generator;
+        DateOnly expiryDate = new(2027, 12, 22);
+
+        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+            () => generator.Generate(["II"], "BlueSky", null!, expiryDate));
+        Assert.Equal("assigneeName", exception.ParamName);
     }
 
     private static JsonDocument DecodeLicensePart(string code)
@@ -145,4 +157,6 @@ public sealed class LicenseCodeGeneratorTests
         Assert.Equal(4, parts.Length);
         return JsonDocument.Parse(Convert.FromBase64String(parts[1]));
     }
+
+    private sealed record SharedFixture(TempExternal Temp, LicenseCodeGenerator Generator);
 }

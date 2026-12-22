@@ -48,6 +48,23 @@ public sealed class SearchRankingTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("._- ")]
+    public void Score_EmptyOrSeparatorOnlySearchTerm_ReturnsZero(string searchTerm)
+    {
+        SearchFields fields = new("IntelliJ IDEA", "Description", "II,PCWMP", "25828");
+
+        Assert.Equal(0, SearchRanking.Score(searchTerm, fields));
+    }
+
+    [Fact]
+    public void Score_EmptySearchTerm_ReturnsZero_EvenWhenAllFieldsAreEmpty()
+    {
+        Assert.Equal(0, SearchRanking.Score("", new SearchFields(null, null, null, null)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("._- ")]
     public void FilterAndSort_EmptyQuery_ReturnsOriginalList(string query)
     {
         List<Item> items =

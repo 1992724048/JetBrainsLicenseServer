@@ -53,13 +53,14 @@ public sealed class ProductCatalog
         try
         {
             string json = File.ReadAllText(path);
-            List<ProductInfo>? products = JsonSerializer.Deserialize<List<ProductInfo>>(json, _jsonOptions);
-            if (products is null)
+            List<ProductInfo?>? loaded = JsonSerializer.Deserialize<List<ProductInfo?>>(json, _jsonOptions);
+            if (loaded is null)
             {
                 logger.LogWarning("产品数据文件内容为空，使用空列表：{Path}", path);
                 return _emptyProducts;
             }
 
+            List<ProductInfo> products = [.. loaded.OfType<ProductInfo>()];
             return products.Count == 0 ? _emptyProducts : Array.AsReadOnly(products.ToArray());
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)

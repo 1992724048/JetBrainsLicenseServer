@@ -27,6 +27,25 @@ public sealed class JaNetfilterPackagerTests
         0x04, 0x20,
     ];
 
+    private static readonly string[] _expectedArchiveFileEntries =
+    [
+        "README.pdf",
+        "config/dns.conf",
+        "config/env.conf",
+        "config/native.conf",
+        "config/power.conf",
+        "config/url.conf",
+        "config/xbase64.conf",
+        "ja-netfilter.jar",
+        "plugins/dns.jar",
+        "plugins/env.jar",
+        "plugins/hideme.jar",
+        "plugins/native.jar",
+        "plugins/power.jar",
+        "plugins/url.jar",
+        "sha1sum.txt",
+    ];
+
     [Fact]
     public void EnsureInitialized_ExtractsArchive_GeneratesConfigs_AndRepacksZip()
     {
@@ -36,6 +55,7 @@ public sealed class JaNetfilterPackagerTests
 
         string extractDirectory = temp.Paths.JaNetfilterExtractDirectory;
         Assert.True(Directory.Exists(extractDirectory));
+        Assert.False(Directory.Exists(extractDirectory + ".tmp"));
 
         string powerConfPath = Path.Combine(extractDirectory, "config", "power.conf");
         string xbase64ConfPath = Path.Combine(extractDirectory, "config", "xbase64.conf");
@@ -44,15 +64,111 @@ public sealed class JaNetfilterPackagerTests
         Assert.Equal("[Decoder]\nEQUAL,BlueSky.cc->jrebel.com", File.ReadAllText(xbase64ConfPath));
 
         using ZipArchive archive = ZipFile.OpenRead(temp.Paths.JaNetfilterZipPath);
-        AssertZipEntryEqualsFile(archive, "config/power.conf", powerConfPath);
-        AssertZipEntryEqualsFile(archive, "config/xbase64.conf", xbase64ConfPath);
-        AssertZipEntryEqualsFile(archive, "ja-netfilter.jar", Path.Combine(extractDirectory, "ja-netfilter.jar"));
-        AssertZipEntryEqualsFile(archive, "plugins/power.jar", Path.Combine(extractDirectory, "plugins", "power.jar"));
-        Assert.NotNull(archive.GetEntry("README.pdf"));
+        string[] actualFileEntries = archive.Entries
+            .Where(entry => !string.IsNullOrEmpty(entry.Name))
+            .Select(entry => entry.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(_expectedArchiveFileEntries, actualFileEntries);
+        foreach (string entryName in _expectedArchiveFileEntries)
+        {
+            string extractedPath = Path.Combine(extractDirectory, entryName.Replace('/', Path.DirectorySeparatorChar));
+            AssertZipEntryEqualsFile(archive, entryName, extractedPath);
+        }
+
         Assert.DoesNotContain(
             archive.Entries,
             entry => entry.FullName.StartsWith("ja-netfilter/", StringComparison.Ordinal));
         Assert.False(File.Exists(temp.Paths.JaNetfilterZipPath + ".tmp"));
+    }
+
+    [Fact]
+    public void EnsureInitialized_ReExtractsArchive_WhenExtractDirectoryMissing()
+    {
+        using var temp = new TempExternal();
+        JaNetfilterPackager packager = CreatePackager(temp, DefaultDomain);
+        packager.EnsureInitialized();
+        string extractDirectory = temp.Paths.JaNetfilterExtractDirectory;
+        Directory.Delete(extractDirectory, recursive: true);
+        Assert.False(Directory.Exists(extractDirectory));
+
+        packager.EnsureInitialized();
+
+        Assert.True(Directory.Exists(extractDirectory));
+        Assert.True(File.Exists(Path.Combine(extractDirectory, "config", "power.conf")));
+        Assert.True(File.Exists(Path.Combine(extractDirectory, "ja-netfilter.jar")));
+        Assert.False(Directory.Exists(extractDirectory + ".tmp"));
+    }
+
+    [Fact]
+    public void EnsureInitialized_WhenZipMissing_ThrowsFileNotFoundException()
+    {
+        using var temp = new TempExternal();
+        File.Delete(temp.Paths.JaNetfilterZipPath);
+        JaNetfilterPackager packager = CreatePackager(temp, DefaultDomain);
+
+        Assert.Throws<FileNotFoundException>(() => packager.EnsureInitialized());
+
+        Assert.False(Directory.Exists(temp.Paths.JaNetfilterExtractDirectory));
+        Assert.False(Directory.Exists(temp.Paths.JaNetfilterExtractDirectory + ".tmp"));
+    }
+
+    [Fact]
+    public void EnsureInitialized_WhenZipCorrupt_ThrowsAndLeavesNoPartialDirectories()
+    {
+        using var temp = new TempExternal();
+        File.WriteAllText(temp.Paths.JaNetfilterZipPath, "not a zip archive");
+        JaNetfilterPackager packager = CreatePackager(temp, DefaultDomain);
+
+        Assert.Throws<InvalidDataException>(() => packager.EnsureInitialized());
+
+        Assert.False(Directory.Exists(temp.Paths.JaNetfilterExtractDirectory));
+        Assert.False(Directory.Exists(temp.Paths.JaNetfilterExtractDirectory + ".tmp"));
+    }
+
+    [Fact]
+    public void EnsureInitialized_WhenRepackCannotReplaceZip_PropagatesExceptionAndCleansTemporaryZip()
+    {
+        using var temp = new TempExternal();
+        JaNetfilterPackager packager = CreatePackager(temp, DefaultDomain);
+        Exception? exception;
+        using (FileStream zipLock = new(
+            temp.Paths.JaNetfilterZipPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read))
+        {
+            exception = Record.Exception(() => packager.EnsureInitialized());
+        }
+
+        Assert.True(
+            exception is IOException or UnauthorizedAccessException,
+            $"Unexpected exception type: {exception?.GetType().FullName ?? "null"}");
+        Assert.False(File.Exists(temp.Paths.JaNetfilterZipPath + ".tmp"));
+    }
+
+    [Fact]
+    public void TryDeleteFile_WhenPathIsDirectory_DoesNotThrow()
+    {
+        using var temp = new TempExternal(seed: false);
+        string directoryPath = Path.Combine(temp.Paths.Root, "undeletable");
+        Directory.CreateDirectory(directoryPath);
+
+        JaNetfilterPackager.TryDeleteFile(directoryPath);
+
+        Assert.True(Directory.Exists(directoryPath));
+    }
+
+    [Fact]
+    public void TryDeleteFile_WhenFileExists_DeletesIt()
+    {
+        using var temp = new TempExternal(seed: false);
+        string filePath = Path.Combine(temp.Paths.Root, "temporary.tmp");
+        File.WriteAllText(filePath, "tmp");
+
+        JaNetfilterPackager.TryDeleteFile(filePath);
+
+        Assert.False(File.Exists(filePath));
     }
 
     [Fact]

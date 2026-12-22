@@ -25,13 +25,8 @@ public abstract class LicenseServerResponse
     public abstract string RootName { get; }
 
     public abstract IReadOnlyList<KeyValuePair<string, string?>> GetFields();
-}
 
-public sealed class PingResponse : LicenseServerResponse
-{
-    public override string RootName => nameof(PingResponse);
-
-    public override IReadOnlyList<KeyValuePair<string, string?>> GetFields()
+    protected IReadOnlyList<KeyValuePair<string, string?>> GetStandardFields()
     {
         return
         [
@@ -46,6 +41,16 @@ public sealed class PingResponse : LicenseServerResponse
             new("validationDeadlinePeriod", ValidationDeadlinePeriod),
             new("validationPeriod", ValidationPeriod),
         ];
+    }
+}
+
+public sealed class PingResponse : LicenseServerResponse
+{
+    public override string RootName => nameof(PingResponse);
+
+    public override IReadOnlyList<KeyValuePair<string, string?>> GetFields()
+    {
+        return GetStandardFields();
     }
 }
 
@@ -55,19 +60,7 @@ public sealed class ProlongTicketResponse : LicenseServerResponse
 
     public override IReadOnlyList<KeyValuePair<string, string?>> GetFields()
     {
-        return
-        [
-            new("action", Action),
-            new("confirmationStamp", ConfirmationStamp),
-            new("leaseSignature", LeaseSignature),
-            new("message", Message),
-            new("responseCode", ResponseCode),
-            new("salt", Salt),
-            new("serverLease", ServerLease),
-            new("serverUid", ServerUid),
-            new("validationDeadlinePeriod", ValidationDeadlinePeriod),
-            new("validationPeriod", ValidationPeriod),
-        ];
+        return GetStandardFields();
     }
 }
 
@@ -77,19 +70,7 @@ public sealed class ReleaseTicketResponse : LicenseServerResponse
 
     public override IReadOnlyList<KeyValuePair<string, string?>> GetFields()
     {
-        return
-        [
-            new("action", Action),
-            new("confirmationStamp", ConfirmationStamp),
-            new("leaseSignature", LeaseSignature),
-            new("message", Message),
-            new("responseCode", ResponseCode),
-            new("salt", Salt),
-            new("serverLease", ServerLease),
-            new("serverUid", ServerUid),
-            new("validationDeadlinePeriod", ValidationDeadlinePeriod),
-            new("validationPeriod", ValidationPeriod),
-        ];
+        return GetStandardFields();
     }
 }
 

@@ -24,10 +24,12 @@ public sealed class PluginCatalog
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    private static readonly CatalogState _emptyState = CreateState([]);
+
     private readonly ExternalPaths _paths;
     private readonly ILogger<PluginCatalog> _logger;
     private readonly Lock _writeLock = new();
-    private volatile IReadOnlyList<PluginInfo> _plugins;
+    private volatile CatalogState _state;
 
     public PluginCatalog(ExternalPaths paths, ILogger<PluginCatalog> logger)
     {
@@ -36,31 +38,23 @@ public sealed class PluginCatalog
 
         _paths = paths;
         _logger = logger;
-        _plugins = LoadPlugins(paths.PluginJsonPath, logger);
+        _state = LoadState(paths.PluginJsonPath, logger);
     }
 
-    public IReadOnlyList<PluginInfo> Plugins => _plugins;
+    public IReadOnlyList<PluginInfo> Plugins => _state.Plugins;
 
     public string? FindProductCode(string pluginId)
     {
         ArgumentNullException.ThrowIfNull(pluginId);
 
-        foreach (PluginInfo plugin in _plugins)
-        {
-            if (string.Equals(plugin.Id.ToString(CultureInfo.InvariantCulture), pluginId, StringComparison.Ordinal))
-            {
-                return plugin.ProductCode;
-            }
-        }
-
-        return null;
+        return _state.ProductCodesById.TryGetValue(pluginId, out string? productCode) ? productCode : null;
     }
 
     public IReadOnlyList<string> GetProductCodes()
     {
         List<string> codes = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
-        foreach (PluginInfo plugin in _plugins)
+        foreach (PluginInfo plugin in _state.Plugins)
         {
             if (!string.IsNullOrWhiteSpace(plugin.ProductCode) && seen.Add(plugin.ProductCode))
             {
@@ -75,37 +69,55 @@ public sealed class PluginCatalog
     {
         ArgumentNullException.ThrowIfNull(plugins);
 
-        ReadOnlyCollection<PluginInfo> snapshot = Array.AsReadOnly(plugins.ToArray());
+        PluginInfo[] items = [.. plugins];
+        ReadOnlyCollection<PluginInfo> snapshot = Array.AsReadOnly(items);
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(snapshot, _writeOptions);
+        CatalogState state = CreateState(items);
 
         lock (_writeLock)
         {
             WriteAtomically(_paths.PluginJsonPath, json);
-            _plugins = snapshot;
+            _state = state;
             _logger.LogInformation("插件数据已保存，数量: {Count}", snapshot.Count);
         }
     }
 
-    private static ReadOnlyCollection<PluginInfo> LoadPlugins(string path, ILogger<PluginCatalog> logger)
+    private static CatalogState LoadState(string path, ILogger<PluginCatalog> logger)
     {
         try
         {
             string json = File.ReadAllText(path);
-            List<PluginInfo>? plugins = JsonSerializer.Deserialize<List<PluginInfo>>(json, _readOptions);
-            if (plugins is null)
+            List<PluginInfo?>? loaded = JsonSerializer.Deserialize<List<PluginInfo?>>(json, _readOptions);
+            if (loaded is null)
             {
                 logger.LogWarning("插件数据文件内容为空，使用空列表：{Path}", path);
-                return _emptyPlugins;
+                return _emptyState;
             }
 
-            return plugins.Count == 0 ? _emptyPlugins : Array.AsReadOnly(plugins.ToArray());
+            return CreateState([.. loaded.OfType<PluginInfo>()]);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
             logger.LogWarning(exception, "加载插件数据失败，使用空列表：{Path}", path);
-            return _emptyPlugins;
+            return _emptyState;
         }
     }
+
+    private static CatalogState CreateState(PluginInfo[] plugins)
+    {
+        IReadOnlyList<PluginInfo> list = plugins.Length == 0 ? _emptyPlugins : Array.AsReadOnly(plugins);
+        Dictionary<string, string?> productCodesById = new(StringComparer.Ordinal);
+        foreach (PluginInfo plugin in list)
+        {
+            productCodesById.TryAdd(plugin.Id.ToString(CultureInfo.InvariantCulture), plugin.ProductCode);
+        }
+
+        return new CatalogState(list, productCodesById);
+    }
+
+    private sealed record CatalogState(
+        IReadOnlyList<PluginInfo> Plugins,
+        Dictionary<string, string?> ProductCodesById);
 
     private static void WriteAtomically(string path, byte[] json)
     {

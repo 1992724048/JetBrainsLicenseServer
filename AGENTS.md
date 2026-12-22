@@ -40,6 +40,7 @@ JetBrainsLicenseServer/
 │  └─ publish-singlefile.ps1     # 单 exe 自解压发布（内嵌 wwwroot/清单/appsettings/Seed，两段式发布并断言只剩 exe）
 ├─ src/
 │  ├─ JetBrainsLicenseServer.Core/       # 领域逻辑类库
+│  │  ├─ AssemblyInfo.cs                 # InternalsVisibleTo（测试程序集可访问 internal 测试辅助方法）
 │  │  ├─ Agent/                           # JaNetfilterPackager
 │  │  ├─ Certificates/                    # CertificateService、CertificateSnapshot、CertificateBuilder
 │  │  ├─ Data/                            # ProductInfo、PluginInfo、ProductCatalog、PluginCatalog、PluginApiClient、PluginRefreshService、PluginRefreshOptions
@@ -87,7 +88,7 @@ JetBrainsLicenseServer/
 
 ## Test
 
-- 测试：`dotnet test JetBrainsLicenseServer.sln`（要求全绿；当前 182 个测试通过）。
+- 测试：`dotnet test JetBrainsLicenseServer.sln`（要求全绿；当前 201 个测试通过）。
 - 集成测试：`TestSupport/TestWebAppFactory`（`WebApplicationFactory<Program>`）通过 `Storage:ExternalRoot` 指向临时目录、`Storage:SeedRoot` 指向 `TestSeed`，并设置 `Plugins:RefreshEnabled=false` 禁用后台插件刷新，测试结束后清理临时目录。
 - 迭代期间只跑受影响范围测试；交付前对最终状态跑一次全量 build + test。
 

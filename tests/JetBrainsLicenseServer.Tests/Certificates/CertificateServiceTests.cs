@@ -13,6 +13,61 @@ public sealed class CertificateServiceTests
     private const string Sha256WithRsaOid = "1.2.840.113549.1.1.11";
 
     [Fact]
+    public void EnsureCertificates_LeavesRootCertificateFilesUnchanged()
+    {
+        using var temp = new TempExternal();
+        byte[] codeRootSeed = File.ReadAllBytes(
+            Path.Combine(TempExternal.TestSeedDirectory, "certificate", "code-root.key"));
+        byte[] serverRootSeed = File.ReadAllBytes(
+            Path.Combine(TempExternal.TestSeedDirectory, "certificate", "server-root.key"));
+
+        CreateService(temp).EnsureCertificates();
+
+        Assert.Equal(codeRootSeed, File.ReadAllBytes(temp.Paths.CodeRootPath));
+        Assert.Equal(serverRootSeed, File.ReadAllBytes(temp.Paths.ServerRootPath));
+    }
+
+    [Fact]
+    public void EnsureCertificates_WritesPemFilesWithCrlfLineEndings()
+    {
+        using var temp = new TempExternal();
+        CreateService(temp).EnsureCertificates();
+
+        string[] pemPaths =
+        [
+            temp.Paths.PrivateKeyPath,
+            temp.Paths.PublicKeyPath,
+            temp.Paths.CodeCaPath,
+            temp.Paths.ServerCaPath,
+            temp.Paths.ServerChildCaPath,
+        ];
+        foreach (string pemPath in pemPaths)
+        {
+            string content = File.ReadAllText(pemPath);
+            Assert.Contains("\r\n", content);
+            Assert.False(content.Replace("\r\n", "", StringComparison.Ordinal).Contains('\n'));
+            Assert.StartsWith("-----BEGIN ", content, StringComparison.Ordinal);
+            Assert.Contains("\r\n-----END ", content, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void EnsureCertificates_WhenRootCertificateMissing_WritesNoFiles()
+    {
+        using var temp = new TempExternal();
+        File.Delete(temp.Paths.ServerRootPath);
+        CertificateService service = CreateService(temp);
+
+        Assert.Throws<FileNotFoundException>(() => service.EnsureCertificates());
+
+        Assert.False(File.Exists(temp.Paths.PrivateKeyPath));
+        Assert.False(File.Exists(temp.Paths.PublicKeyPath));
+        Assert.False(File.Exists(temp.Paths.CodeCaPath));
+        Assert.False(File.Exists(temp.Paths.ServerCaPath));
+        Assert.False(File.Exists(temp.Paths.ServerChildCaPath));
+    }
+
+    [Fact]
     public void EnsureCertificates_GeneratesAllFiles_WhenMissing()
     {
         using var temp = new TempExternal();
@@ -123,9 +178,20 @@ public sealed class CertificateServiceTests
         Assert.True(VerifyCertificateSignature(serverChild));
 
         TimeSpan validity = serverChild.NotAfter - serverChild.NotBefore;
-        Assert.InRange(validity.TotalDays, 36523, 36527);
-        DateTime yesterday = DateTime.Now.AddDays(-1);
-        Assert.InRange(serverChild.NotBefore, yesterday.AddMinutes(-10), yesterday.AddMinutes(10));
+        Assert.InRange(validity.TotalDays, 36524, 36527);
+
+        DateTime notBeforeUtc = serverChild.NotBefore.ToUniversalTime();
+        DateTime notAfterUtc = serverChild.NotAfter.ToUniversalTime();
+        DateTime yesterdayUtc = DateTime.UtcNow.AddDays(-1);
+        Assert.InRange(notBeforeUtc, yesterdayUtc.AddMinutes(-10), yesterdayUtc.AddMinutes(10));
+        DateTime expectedNotAfterUtc = DateTime.UtcNow.AddYears(100);
+        Assert.InRange(notAfterUtc, expectedNotAfterUtc.AddMinutes(-10), expectedNotAfterUtc.AddMinutes(10));
+
+        DateTime expectedNotAfterFromNotBefore = notBeforeUtc.AddDays(1).AddYears(100);
+        Assert.InRange(
+            notAfterUtc,
+            expectedNotAfterFromNotBefore.AddSeconds(-1),
+            expectedNotAfterFromNotBefore.AddSeconds(1));
 
         long nowMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         long serial = Convert.ToInt64(serverChild.GetSerialNumberString(), 16);

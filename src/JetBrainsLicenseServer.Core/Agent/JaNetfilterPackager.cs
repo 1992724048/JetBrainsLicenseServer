@@ -96,7 +96,42 @@ public sealed class JaNetfilterPackager
         }
 
         _logger.LogInformation("解压 ja-netfilter 工具包: {ZipPath}", _paths.JaNetfilterZipPath);
-        ZipFile.ExtractToDirectory(_paths.JaNetfilterZipPath, _paths.JaNetfilterExtractDirectory);
+        string extractDirectory = _paths.JaNetfilterExtractDirectory;
+        string stagingDirectory = extractDirectory + ".tmp";
+        TryDeleteDirectory(stagingDirectory);
+        try
+        {
+            ZipFile.ExtractToDirectory(_paths.JaNetfilterZipPath, stagingDirectory);
+            if (Directory.Exists(extractDirectory))
+            {
+                Directory.Delete(extractDirectory, recursive: true);
+            }
+
+            MoveStagingDirectory(stagingDirectory, extractDirectory);
+        }
+        catch
+        {
+            TryDeleteDirectory(stagingDirectory);
+            throw;
+        }
+    }
+
+    private static void MoveStagingDirectory(string sourceDirectory, string targetDirectory)
+    {
+        const int maxAttempts = 5;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(sourceDirectory, targetDirectory);
+                return;
+            }
+            catch (Exception exception) when ((exception is IOException or UnauthorizedAccessException) && attempt < maxAttempts)
+            {
+                // 刚解压的目录可能被安全扫描进程短暂占用，退避重试
+                Thread.Sleep(20 * attempt);
+            }
+        }
     }
 
     private bool PowerConfIsInitialized()
@@ -261,7 +296,38 @@ public sealed class JaNetfilterPackager
         }
         finally
         {
-            File.Delete(temporaryZipPath);
+            TryDeleteFile(temporaryZipPath);
+        }
+    }
+
+    internal static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 }

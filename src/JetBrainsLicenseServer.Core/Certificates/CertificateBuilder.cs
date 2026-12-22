@@ -56,14 +56,14 @@ internal static class CertificateBuilder
     public static X509Extension[] CreateServerChildExtensions(
         byte[] authorityKeyIdentifier,
         byte[] subjectKeyIdentifier,
-        string serverSubjectCommonName)
+        string serverDnsName)
     {
         return
         [
             new X509Extension(ExtendedKeyUsageOid, EncodeExtendedKeyUsage(), critical: false),
             new X509Extension(
                 SubjectAlternativeNameOid,
-                EncodeSubjectAlternativeName("CN=" + serverSubjectCommonName),
+                EncodeSubjectAlternativeName("CN=" + serverDnsName),
                 critical: false),
             new X509Extension(KeyUsageOid, EncodeKeyUsage(), critical: true),
             new X509Extension(

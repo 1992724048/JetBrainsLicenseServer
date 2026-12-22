@@ -4,7 +4,7 @@ namespace JetBrainsLicenseServer.Tests.Storage;
 
 public sealed class SeedBootstrapperTests
 {
-    private static readonly string[] SeedRelativePaths =
+    private static readonly string[] _seedRelativePaths =
     [
         Path.Combine("data", "product.json"),
         Path.Combine("data", "plugin.json"),
@@ -62,7 +62,7 @@ public sealed class SeedBootstrapperTests
         try
         {
             var seed = Path.Combine(temp, "seed");
-            foreach (var relativePath in SeedRelativePaths)
+            foreach (var relativePath in _seedRelativePaths)
             {
                 WriteSeedFile(seed, relativePath, "seed:" + relativePath);
             }
@@ -78,12 +78,53 @@ public sealed class SeedBootstrapperTests
                 paths.ServerRootPath,
                 paths.JaNetfilterZipPath,
             };
-            Assert.Equal(SeedRelativePaths.Length, targets.Length);
+            Assert.Equal(_seedRelativePaths.Length, targets.Length);
 
-            for (var index = 0; index < SeedRelativePaths.Length; index++)
+            for (var index = 0; index < _seedRelativePaths.Length; index++)
             {
-                Assert.Equal("seed:" + SeedRelativePaths[index], File.ReadAllText(targets[index]));
+                Assert.Equal("seed:" + _seedRelativePaths[index], File.ReadAllText(targets[index]));
             }
+        }
+        finally
+        {
+            DeleteQuietly(temp);
+        }
+    }
+
+    [Fact]
+    public void CopySeedFile_WhenTargetAlreadyExists_IgnoresIOException()
+    {
+        var temp = CreateTempDirectory();
+        try
+        {
+            var sourcePath = Path.Combine(temp, "source.json");
+            var targetPath = Path.Combine(temp, "target.json");
+            File.WriteAllText(sourcePath, "new");
+            File.WriteAllText(targetPath, "existing");
+
+            SeedBootstrapper.CopySeedFile(sourcePath, targetPath);
+
+            Assert.Equal("existing", File.ReadAllText(targetPath));
+        }
+        finally
+        {
+            DeleteQuietly(temp);
+        }
+    }
+
+    [Fact]
+    public void EnsureSeeded_IsSafeUnderConcurrentCalls()
+    {
+        var temp = CreateTempDirectory();
+        try
+        {
+            var seed = Path.Combine(temp, "seed");
+            WriteSeedFile(seed, Path.Combine("data", "product.json"), "[]");
+            var paths = new ExternalPaths(Path.Combine(temp, "external"));
+
+            Parallel.For(0, 8, _ => SeedBootstrapper.EnsureSeeded(paths, seed));
+
+            Assert.Equal("[]", File.ReadAllText(paths.ProductJsonPath));
         }
         finally
         {
