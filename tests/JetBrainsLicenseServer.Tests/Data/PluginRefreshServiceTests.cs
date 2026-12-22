@@ -433,6 +433,38 @@ public sealed class PluginRefreshServiceTests
         Assert.Equal(10, catalog.Plugins.Count);
     }
 
+    [Fact]
+    public async Task RefreshAsync_WhenApiKeepsReturningFullPages_StopsAtPageLimit()
+    {
+        using var temp = new TempExternal(seed: false);
+        WritePluginFile(temp, DefaultExisting);
+        PluginCatalog catalog = new(temp.Paths, NullLogger<PluginCatalog>.Instance);
+        RecordingLogger<PluginRefreshService> logger = new();
+        int searchCount = 0;
+        FakePluginApiClient api = new()
+        {
+            SearchHandler = (_, _) =>
+            {
+                if (Interlocked.Increment(ref searchCount) > 1000)
+                {
+                    throw new InvalidOperationException("超过分页上限后不应继续请求");
+                }
+
+                return [new PluginSearchResult(9001, "New Plugin", "FREE", null)];
+            },
+        };
+        PluginRefreshOptions options = new() { PageSize = 1, ThreadCount = 1 };
+        PluginRefreshService service = CreateService(api, catalog, logger, options);
+
+        await service.RefreshAsync(CancellationToken.None);
+
+        Assert.Equal(1000, api.SearchCalls.Count);
+        Assert.Equal((0, 1), api.SearchCalls[0]);
+        Assert.Equal((999, 1), api.SearchCalls[^1]);
+        Assert.Equal([100L, 200L], catalog.Plugins.Select(plugin => plugin.Id));
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
     private static PluginInfo[] DefaultExisting =>
     [
         new PluginInfo
@@ -476,5 +508,4 @@ public sealed class PluginRefreshServiceTests
         });
         File.WriteAllText(temp.Paths.PluginJsonPath, json);
     }
-
 }

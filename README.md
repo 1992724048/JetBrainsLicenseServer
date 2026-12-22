@@ -11,7 +11,7 @@ JetBrains 系列产品许可证服务器（.NET 10 / ASP.NET Core 10 + Blazor We
 - 许可证服务器协议：`/rpc` 四个端点返回带 SHA1withRSA 签名的 XML 响应，兼容 JetBrains 客户端激活与续期流程。
 - 激活码生成：按产品 / 插件生成 SHA1withRSA 签名激活码（Web 页面与 HTTP 接口均可用）。
 - 证书体系：首次启动自动生成 RSA 4096 密钥与证书链（`external/certificate/`），与既有文件格式一致。
-- 产品与插件数据：内置 20 条产品、1009 条插件种子；插件列表支持后台定时刷新（启动时一次 + 每日 12:00）。
+- 产品与插件数据：内置 20 条产品、1009 条插件种子；插件列表在启动时后台刷新一次（不再定时刷新）。
 - ja-netfilter 工具包：自动生成 `power.conf` / `xbase64.conf` 并重新打包，经 `/ja-netfilter` 下载。
 - Web 界面：首页（当前配置、下载、激活方式）、产品页、插件页；本地字体与资源，无任何外部 CDN 引用。
 - 部署形态：Windows 服务（`--install` / `--uninstall` 命令）或控制台直接运行；日志写入 `logs/`，按天滚动、保留 30 天。
@@ -97,7 +97,7 @@ sc stop JetBrainsLicenseServer
 | --- | --- | --- |
 | `Kestrel:Endpoints:Http:Url` | `http://0.0.0.0:10768` | 监听地址与端口；改 `appsettings.json`，或用命令行 `--Kestrel:Endpoints:Http:Url=http://127.0.0.1:18082` 临时覆盖 |
 | `XBase64:Domain` | `BlueSky.cc` | 写入 ja-netfilter 的 `xbase64.conf` 的域名；环境变量 `XBASE64_DOMAIN` 优先覆盖 |
-| `Plugins:RefreshEnabled` | `true` | 是否启用后台插件列表刷新（启动时一次 + 每日 12:00） |
+| `Plugins:RefreshEnabled` | `true` | 是否启用启动时的后台插件列表刷新（刷新一次，不再定时） |
 | `Plugins:PageSize` | `20` | 拉取插件列表的分页大小 |
 | `Plugins:ThreadCount` | `5` | 拉取插件详情的并发数 |
 | `Plugins:TimeoutMs` | `30000` | 插件接口请求超时（毫秒） |

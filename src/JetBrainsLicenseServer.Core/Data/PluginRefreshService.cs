@@ -4,6 +4,8 @@ namespace JetBrainsLicenseServer.Core.Data;
 
 public sealed class PluginRefreshService
 {
+    internal const int MaxSearchPages = 1000;
+
     private readonly IPluginApiClient _api;
     private readonly PluginCatalog _catalog;
     private readonly PluginRefreshOptions _options;
@@ -26,7 +28,7 @@ public sealed class PluginRefreshService
         _logger = logger;
     }
 
-    public async Task RefreshAsync(CancellationToken ct)
+    public async Task RefreshAsync(CancellationToken cancellationToken)
     {
         if (!_options.RefreshEnabled)
         {
@@ -39,7 +41,7 @@ public sealed class PluginRefreshService
 
         try
         {
-            IReadOnlyList<PluginSearchResult> fetched = await FetchAllPluginsAsync(pageSize, ct).ConfigureAwait(false);
+            IReadOnlyList<PluginSearchResult> fetched = await FetchAllPluginsAsync(pageSize, cancellationToken).ConfigureAwait(false);
             IReadOnlyList<PluginInfo> existing = _catalog.Plugins;
             List<PluginSearchResult> candidates = FilterNewPlugins(fetched, existing);
             _logger.LogInformation(
@@ -50,9 +52,9 @@ public sealed class PluginRefreshService
 
             List<PluginInfo> newPlugins = candidates.Count == 0
                 ? []
-                : await FetchPluginInfosAsync(candidates, threadCount, ct).ConfigureAwait(false);
+                : await FetchPluginInfosAsync(candidates, threadCount, cancellationToken).ConfigureAwait(false);
             List<PluginInfo> merged = Merge(existing, newPlugins);
-            if (newPlugins.Count == 0 || merged.Count == 0)
+            if (newPlugins.Count == 0)
             {
                 _logger.LogInformation("没有新的插件需要保存");
                 return;
@@ -65,7 +67,7 @@ public sealed class PluginRefreshService
                 newPlugins.Count,
                 merged.Count);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -75,15 +77,17 @@ public sealed class PluginRefreshService
         }
     }
 
-    private async Task<List<PluginSearchResult>> FetchAllPluginsAsync(int pageSize, CancellationToken ct)
+    private async Task<List<PluginSearchResult>> FetchAllPluginsAsync(int pageSize, CancellationToken cancellationToken)
     {
         List<PluginSearchResult> allPlugins = [];
         int offset = 0;
+        int fetchedPages = 0;
         while (true)
         {
             IReadOnlyList<PluginSearchResult> page = await _api
-                .SearchAsync(offset, pageSize, ct)
+                .SearchAsync(offset, pageSize, cancellationToken)
                 .ConfigureAwait(false);
+            fetchedPages++;
             if (page.Count == 0)
             {
                 break;
@@ -92,6 +96,12 @@ public sealed class PluginRefreshService
             allPlugins.AddRange(page);
             if (page.Count < pageSize)
             {
+                break;
+            }
+
+            if (fetchedPages >= MaxSearchPages)
+            {
+                _logger.LogWarning("插件列表分页达到上限 {MaxPages} 页，停止继续翻页", MaxSearchPages);
                 break;
             }
 
@@ -134,13 +144,13 @@ public sealed class PluginRefreshService
     private async Task<List<PluginInfo>> FetchPluginInfosAsync(
         IReadOnlyList<PluginSearchResult> candidates,
         int threadCount,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         PluginInfo?[] fetched = new PluginInfo?[candidates.Count];
         ParallelOptions parallelOptions = new()
         {
             MaxDegreeOfParallelism = threadCount,
-            CancellationToken = ct,
+            CancellationToken = cancellationToken,
         };
 
         await Parallel.ForEachAsync(
@@ -163,11 +173,11 @@ public sealed class PluginRefreshService
         return plugins;
     }
 
-    private async Task<PluginInfo?> FetchPluginInfoAsync(PluginSearchResult plugin, CancellationToken ct)
+    private async Task<PluginInfo?> FetchPluginInfoAsync(PluginSearchResult plugin, CancellationToken cancellationToken)
     {
         try
         {
-            string? productCode = await _api.GetProductCodeAsync(plugin.Id, ct).ConfigureAwait(false);
+            string? productCode = await _api.GetProductCodeAsync(plugin.Id, cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(productCode))
             {
                 _logger.LogWarning("插件产品代码为空，跳过插件: {Name} (ID: {Id})", plugin.Name, plugin.Id);
@@ -183,7 +193,7 @@ public sealed class PluginRefreshService
                 Icon = BuildIconUrl(plugin.Icon),
             };
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

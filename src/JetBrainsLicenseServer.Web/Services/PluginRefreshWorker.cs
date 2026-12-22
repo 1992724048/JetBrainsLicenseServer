@@ -1,6 +1,4 @@
 using JetBrainsLicenseServer.Core.Data;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace JetBrainsLicenseServer.Web.Services;
 
@@ -24,39 +22,15 @@ public sealed class PluginRefreshWorker : BackgroundService
         _logger = logger;
     }
 
-    public static DateTimeOffset ComputeNextRun(DateTimeOffset now)
-    {
-        DateTimeOffset todayNoon = new(now.Year, now.Month, now.Day, 12, 0, 0, now.Offset);
-        return now < todayNoon ? todayNoon : todayNoon.AddDays(1);
-    }
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!_options.RefreshEnabled)
         {
-            _logger.LogInformation("插件刷新功能已禁用，后台刷新服务未启动");
+            _logger.LogInformation("插件刷新功能已禁用，跳过启动刷新");
             return;
         }
 
         await RefreshSafelyAsync(stoppingToken).ConfigureAwait(false);
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            DateTimeOffset now = DateTimeOffset.Now;
-            DateTimeOffset nextRun = ComputeNextRun(now);
-            _logger.LogInformation("下次插件刷新时间: {NextRun}", nextRun);
-
-            try
-            {
-                await Task.Delay(nextRun - now, stoppingToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-
-            await RefreshSafelyAsync(stoppingToken).ConfigureAwait(false);
-        }
     }
 
     private async Task RefreshSafelyAsync(CancellationToken stoppingToken)
@@ -71,7 +45,7 @@ public sealed class PluginRefreshWorker : BackgroundService
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "插件刷新后台任务执行失败，等待下次调度");
+            _logger.LogError(exception, "插件刷新后台任务执行失败");
         }
     }
 }

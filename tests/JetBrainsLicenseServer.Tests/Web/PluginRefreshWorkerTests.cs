@@ -7,40 +7,25 @@ namespace JetBrainsLicenseServer.Tests.Web;
 
 public sealed class PluginRefreshWorkerTests
 {
-    private static readonly TimeSpan LocalOffset = TimeSpan.FromHours(8);
-
     [Fact]
-    public void ComputeNextRun_BeforeNoon_ReturnsSameDayNoon()
+    public async Task Worker_RunsRefreshOnceAndCompletes()
     {
-        DateTimeOffset now = new(2026, 12, 22, 11, 0, 0, LocalOffset);
+        using TempExternal temp = new(seed: false);
+        PluginRefreshOptions options = new() { RefreshEnabled = true };
+        FakePluginApiClient api = new();
+        using PluginRefreshWorker worker = CreateWorker(temp, api, options);
 
-        DateTimeOffset nextRun = PluginRefreshWorker.ComputeNextRun(now);
+        await worker.StartAsync(CancellationToken.None);
+        Task executeTask = worker.ExecuteTask!;
+        await executeTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await worker.StopAsync(CancellationToken.None);
 
-        Assert.Equal(new DateTimeOffset(2026, 12, 22, 12, 0, 0, LocalOffset), nextRun);
+        Assert.Single(api.SearchCalls);
+        Assert.True(executeTask.IsCompleted);
     }
 
     [Fact]
-    public void ComputeNextRun_AtExactNoon_ReturnsNextDayNoon()
-    {
-        DateTimeOffset now = new(2026, 12, 22, 12, 0, 0, LocalOffset);
-
-        DateTimeOffset nextRun = PluginRefreshWorker.ComputeNextRun(now);
-
-        Assert.Equal(new DateTimeOffset(2026, 12, 23, 12, 0, 0, LocalOffset), nextRun);
-    }
-
-    [Fact]
-    public void ComputeNextRun_AfterNoon_ReturnsNextDayNoon()
-    {
-        DateTimeOffset now = new(2026, 12, 22, 13, 0, 0, LocalOffset);
-
-        DateTimeOffset nextRun = PluginRefreshWorker.ComputeNextRun(now);
-
-        Assert.Equal(new DateTimeOffset(2026, 12, 23, 12, 0, 0, LocalOffset), nextRun);
-    }
-
-    [Fact]
-    public async Task StartAsync_WhenRefreshDisabled_DoesNotCallApi()
+    public async Task Worker_Disabled_DoesNotRefresh()
     {
         using TempExternal temp = new(seed: false);
         PluginRefreshOptions options = new() { RefreshEnabled = false };
@@ -48,38 +33,12 @@ public sealed class PluginRefreshWorkerTests
         using PluginRefreshWorker worker = CreateWorker(temp, api, options);
 
         await worker.StartAsync(CancellationToken.None);
+        Task executeTask = worker.ExecuteTask!;
+        await executeTask.WaitAsync(TimeSpan.FromSeconds(5));
         await worker.StopAsync(CancellationToken.None);
 
         Assert.Empty(api.SearchCalls);
-    }
-
-    [Fact]
-    public async Task StartAsync_WhenRefreshEnabled_RunsStartupRefreshOnce()
-    {
-        using TempExternal temp = new(seed: false);
-        PluginRefreshOptions options = new() { RefreshEnabled = true };
-        TaskCompletionSource<bool> refreshStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        FakePluginApiClient api = new()
-        {
-            SearchHandler = (_, _) =>
-            {
-                refreshStarted.TrySetResult(true);
-                return [];
-            },
-        };
-        using PluginRefreshWorker worker = CreateWorker(temp, api, options);
-
-        await worker.StartAsync(CancellationToken.None);
-        try
-        {
-            Task completed = await Task.WhenAny(refreshStarted.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-            Assert.Same(refreshStarted.Task, completed);
-            Assert.Single(api.SearchCalls);
-        }
-        finally
-        {
-            await worker.StopAsync(CancellationToken.None);
-        }
+        Assert.True(executeTask.IsCompleted);
     }
 
     private static PluginRefreshWorker CreateWorker(
