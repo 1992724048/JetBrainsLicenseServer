@@ -31,12 +31,19 @@ var webApplicationOptions = new WebApplicationOptions
 var builder = WebApplication.CreateBuilder(webApplicationOptions);
 
 builder.Services.AddWindowsService(serviceOptions => serviceOptions.ServiceName = ServiceName);
-builder.Services.AddSerilog(loggerConfiguration => loggerConfiguration
-    .WriteTo.Console()
-    .WriteTo.File(
-        Path.Combine(AppContext.BaseDirectory, "logs", "JetBrainsLicenseServer-.log"),
-        rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 30));
+if (LoggingSwitch.IsLoggingEnabled(builder.Configuration))
+{
+    builder.Services.AddSerilog(loggerConfiguration => loggerConfiguration
+        .WriteTo.Console()
+        .WriteTo.File(
+            Path.Combine(AppContext.BaseDirectory, "logs", "JetBrainsLicenseServer-.log"),
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 30));
+}
+else
+{
+    builder.Logging.ClearProviders();
+}
 
 var xbase64DomainOverride = Environment.GetEnvironmentVariable(XBase64DomainVariableName);
 if (!string.IsNullOrWhiteSpace(xbase64DomainOverride))

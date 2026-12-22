@@ -14,7 +14,7 @@ JetBrains 系列产品许可证服务器（.NET 10 / ASP.NET Core 10 + Blazor We
 - 产品与插件数据：内置 20 条产品、1009 条插件种子；插件列表在启动时后台刷新一次（不再定时刷新）。
 - ja-netfilter 工具包：自动生成 `power.conf` / `xbase64.conf` 并重新打包，经 `/ja-netfilter` 下载。
 - Web 界面：首页（当前配置、下载、激活方式）、产品页、插件页；本地字体与资源，无任何外部 CDN 引用。
-- 部署形态：Windows 服务（`--install` / `--uninstall` 命令）或控制台直接运行；日志写入 `logs/`，按天滚动、保留 30 天。
+- 部署形态：Windows 服务（`--install` / `--uninstall` 命令）或控制台直接运行；日志默认写入 `logs/`（按天滚动、保留 30 天），可通过 `Logs:Enabled=false` 关闭全部日志输出。
 
 ## 环境要求
 
@@ -79,6 +79,11 @@ sc stop JetBrainsLicenseServer
 - 服务运行时的内容根目录为 exe 所在目录（与控制台模式一致，`external/`、`logs/`、`Seed/` 均相对 exe 目录解析）。
 - `--install` 在服务已存在时给出提示并返回成功（不重复创建）；`--uninstall` 在服务不存在时同样给出提示并返回成功；非管理员执行会给出明确错误提示。
 
+### 日志
+
+- 默认启用日志：输出到控制台，并写入 `exe目录/logs/JetBrainsLicenseServer-*.log`（按天滚动，保留 30 天）。
+- 将 `Logs:Enabled` 设为 `false`（或环境变量 `Logs__Enabled=false`、命令行 `--Logs:Enabled=false`）可关闭全部日志输出（控制台、文件与 Windows 服务事件日志），此时不会创建 `logs/` 目录。
+
 ## 配置
 
 `appsettings.json` 与 exe 位于同一目录：
@@ -89,6 +94,7 @@ sc stop JetBrainsLicenseServer
   "XBase64": { "Domain": "BlueSky.cc" },
   "Plugins": { "RefreshEnabled": true, "PageSize": 20, "ThreadCount": 5, "TimeoutMs": 30000 },
   "Storage": { "ExternalRoot": "", "SeedRoot": "" },
+  "Logs": { "Enabled": true },
   "AllowedHosts": "*"
 }
 ```
@@ -103,6 +109,7 @@ sc stop JetBrainsLicenseServer
 | `Plugins:TimeoutMs` | `30000` | 插件接口请求超时（毫秒） |
 | `Storage:ExternalRoot` | 空 → `exe目录/external` | 数据与证书目录；可填绝对路径指向已有 `external/` |
 | `Storage:SeedRoot` | 空 → `exe目录/Seed` | 内置种子目录（随发布复制） |
+| `Logs:Enabled` | `true` | 是否输出日志；`false` 关闭全部日志输出（控制台、文件与 Windows 服务事件日志）且不创建 `logs/` 目录 |
 | `AllowedHosts` | `*` | 允许的 Host 头 |
 
 环境变量覆盖示例（`XBASE64_DOMAIN` 优先于 `appsettings.json` 中的 `XBase64:Domain`）：
@@ -135,7 +142,7 @@ external/
 - 种子补齐：首次启动时把 `Seed/` 中缺失的文件（`data/product.json`、`data/plugin.json`、`certificate/code-root.key`、`certificate/server-root.key`、`agent/ja-netfilter.zip`）复制到 `external/`；**已存在的文件不覆盖**，不会被种子改写。
 - 证书生成：启动时若 `private.key` / `public.key` / `code-ca.crt` / `server-ca.crt` / `server-child-ca.crt` 任一缺失，则整套重新生成（与原 Java 版行为一致）。
 - ja-netfilter：启动时若缺少解压目录或配置未初始化，会解压并生成 `config/power.conf`、`config/xbase64.conf`，再重新打包 `agent/ja-netfilter.zip`。
-- 日志：`exe目录/logs/JetBrainsLicenseServer-*.log`，按天滚动，保留 30 天。
+- 日志：默认写入 `exe目录/logs/JetBrainsLicenseServer-*.log`，按天滚动，保留 30 天；`Logs:Enabled=false` 时关闭全部日志输出且不创建 `logs/` 目录。
 
 从原 Java 版迁移：
 
