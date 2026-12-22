@@ -100,15 +100,17 @@
 
 @media (max-width: 768px) {
     .plugins {
-        gap: 2.5rem;
+        gap: var(--section-gap-compact);
+    }
+}
+
+@media (max-width: 720px) {
+    .plugins-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
 @media (max-width: 520px) {
-    .plugins-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .plugins-empty {
         padding: 1.75rem 1.25rem;
     }

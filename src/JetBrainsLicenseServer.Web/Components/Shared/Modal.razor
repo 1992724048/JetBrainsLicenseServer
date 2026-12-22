@@ -1,4 +1,5 @@
 @inject IJSRuntime JS
+@implements IAsyncDisposable
 
 @if (IsOpen)
 {
@@ -45,6 +46,7 @@
         "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
     private readonly string _dialogId = $"modal-{Guid.NewGuid():N}";
+    private DotNetObjectReference<Modal>? _modalRef;
     private bool _wasOpen;
 
     [Parameter]
@@ -72,7 +74,12 @@
     {
         if (!IsOpen)
         {
-            _wasOpen = false;
+            if (_wasOpen)
+            {
+                _wasOpen = false;
+                await CloseModalAsync();
+            }
+
             return;
         }
 
@@ -82,7 +89,48 @@
         }
 
         _wasOpen = true;
+        await OpenModalAsync();
         await FocusInitialElementAsync();
+    }
+
+    private async Task OpenModalAsync()
+    {
+        _modalRef ??= DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync("jls.openModal", _dialogId, _modalRef);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        {
+            // 电路已断开等 JS 不可用场景：退化为无焦点陷阱的弹窗，不打断渲染
+        }
+    }
+
+    private async Task CloseModalAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("jls.closeModal", _dialogId);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        {
+            // 电路已断开等 JS 不可用场景：跳过清理，不打断渲染
+        }
+    }
+
+    [JSInvokable]
+    public Task RequestCloseFromJsAsync() => RequestCloseAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_wasOpen)
+        {
+            _wasOpen = false;
+            await CloseModalAsync();
+        }
+
+        _modalRef?.Dispose();
+        _modalRef = null;
     }
 
     private async Task FocusInitialElementAsync()

@@ -28,8 +28,19 @@
         return darkQuery && darkQuery.matches ? "dark" : "light";
     }
 
+    function updateThemeToggle(theme) {
+        const button = document.querySelector("[data-theme-toggle]");
+        if (!button) {
+            return;
+        }
+        const label = theme === "dark" ? "切换到浅色主题" : "切换到深色主题";
+        button.setAttribute("aria-label", label);
+        button.setAttribute("title", label);
+    }
+
     function applyTheme(theme) {
         document.documentElement.dataset.theme = theme;
+        updateThemeToggle(theme);
         return theme;
     }
 
@@ -133,12 +144,134 @@
         }
     }
 
+    const focusableSelector = [
+        "a[href]",
+        "button:not([disabled])",
+        "input:not([disabled])",
+        "select:not([disabled])",
+        "textarea:not([disabled])",
+        "[tabindex]:not([tabindex='-1'])"
+    ].join(", ");
+
+    const modalRegistry = new Map();
+
+    function getFocusableElements(container) {
+        return Array.from(container.querySelectorAll(focusableSelector)).filter((element) => {
+            return element.getClientRects().length > 0;
+        });
+    }
+
+    function resolveReturnFocus() {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement)) {
+            return null;
+        }
+        if (!active.closest(".modal-layer")) {
+            return active;
+        }
+        const entries = Array.from(modalRegistry.values());
+        for (let index = entries.length - 1; index >= 0; index--) {
+            const candidate = entries[index].returnFocus;
+            if (candidate && document.contains(candidate) && !candidate.closest(".modal-layer")) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    function handleModalKeyDown(event) {
+        if (modalRegistry.size === 0) {
+            return;
+        }
+        const entries = Array.from(modalRegistry.entries());
+        const [dialogId, entry] = entries[entries.length - 1];
+        const dialog = document.getElementById(dialogId);
+        if (!dialog) {
+            return;
+        }
+
+        if (event.key === "Escape" || event.key === "Esc") {
+            event.preventDefault();
+            event.stopPropagation();
+            if (entry.dotNetRef) {
+                entry.dotNetRef.invokeMethodAsync("RequestCloseFromJsAsync").catch(() => {});
+            }
+            return;
+        }
+
+        if (event.key !== "Tab") {
+            return;
+        }
+
+        const focusable = getFocusableElements(dialog);
+        if (focusable.length === 0) {
+            event.preventDefault();
+            dialog.focus();
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        const inside = dialog.contains(active);
+        if (event.shiftKey) {
+            if (!inside || active === first) {
+                event.preventDefault();
+                last.focus();
+            }
+        } else if (!inside || active === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    }
+
+    function openModal(dialogId, dotNetRef) {
+        const dialog = document.getElementById(dialogId);
+        if (!dialog) {
+            return false;
+        }
+
+        const existing = modalRegistry.get(dialogId);
+        if (existing) {
+            existing.dotNetRef = dotNetRef;
+            return true;
+        }
+
+        modalRegistry.set(dialogId, {
+            dotNetRef,
+            returnFocus: resolveReturnFocus()
+        });
+        if (modalRegistry.size === 1) {
+            document.addEventListener("keydown", handleModalKeyDown, true);
+        }
+        return true;
+    }
+
+    function closeModal(dialogId) {
+        const entry = modalRegistry.get(dialogId);
+        if (!entry) {
+            return false;
+        }
+
+        modalRegistry.delete(dialogId);
+        if (modalRegistry.size === 0) {
+            document.removeEventListener("keydown", handleModalKeyDown, true);
+            const target = entry.returnFocus;
+            if (target && document.contains(target) && !target.hasAttribute("disabled") && typeof target.focus === "function") {
+                target.focus();
+            }
+        }
+        return true;
+    }
+
     window.jls = {
         copyText,
         getPref,
         setPref,
         initTheme,
         toggleTheme,
-        focusSelector
+        focusSelector,
+        openModal,
+        closeModal
     };
 })();

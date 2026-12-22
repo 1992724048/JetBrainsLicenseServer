@@ -44,6 +44,7 @@
     --container: 1216px;
     --header-height: 64px;
     --section-gap: 64px;
+    --section-gap-compact: 2.5rem;
     --section-gap-lg: 112px;
 
     --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;

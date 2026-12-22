@@ -284,15 +284,17 @@
 
 @media (max-width: 768px) {
     .products {
-        gap: 2.5rem;
+        gap: var(--section-gap-compact);
+    }
+}
+
+@media (max-width: 720px) {
+    .products-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
 @media (max-width: 520px) {
-    .products-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .products-empty {
         padding: 1.75rem 1.25rem;
     }

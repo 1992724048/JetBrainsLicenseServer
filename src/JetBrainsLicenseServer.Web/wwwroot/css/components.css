@@ -76,6 +76,64 @@
     padding: 1.25rem 1.5rem 1.5rem;
 }
 
+/* 布局壳辅助：跳到主要内容（键盘聚焦时才显示） */
+
+.skip-link {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 200;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    background: var(--rule);
+    color: var(--on-slab);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+    transform: none;
+}
+
+/* 跳转目标（skip-link 落点 main、FocusOnNavigate 落点 h1）不需要可见焦点框 */
+.display:focus-visible,
+.site-main:focus {
+    outline: none;
+}
+
+/* 超窄屏（320px 等效宽度）：收紧页头以容纳品牌 + 两个图标按钮 */
+@media (max-width: 400px) {
+    .container {
+        padding-inline: 1rem;
+    }
+
+    .brand {
+        font-size: 1.0625rem;
+    }
+}
+
+/* 主题切换（图标按 html[data-theme] 切换，首帧即与主题一致） */
+
+.theme-icon {
+    display: none;
+}
+
+.theme-icon-light {
+    display: block;
+}
+
+html[data-theme="dark"] .theme-icon-light {
+    display: none;
+}
+
+html[data-theme="dark"] .theme-icon-dark {
+    display: block;
+}
+
 /* 复制按钮 */
 
 .copy-btn {
@@ -206,7 +264,8 @@
 .terminal-block-bar .copy-btn::after {
     content: "";
     position: absolute;
-    inset: -9px -2px;
+    /* 视觉高度 26px，扩展热区到 44px（上 4 + 下 14），不被区块圆角裁剪 */
+    inset: -4px -2px -14px;
 }
 
 .terminal-block-bar .copy-btn {

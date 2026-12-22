@@ -9,7 +9,7 @@
 <div class="plugins">
     <section class="container plugins-hero">
         <p class="eyebrow">Plugins</p>
-        <h1 class="display">JetBrains 插件</h1>
+        <h1 class="display" tabindex="-1">JetBrains 插件</h1>
         <p class="lead">选择需要激活的 JetBrains 付费插件，设置到期时间后即可生成离线激活码。</p>
     </section>
 
@@ -31,13 +31,13 @@
                     <PluginCard @key="plugin" Plugin="plugin" OnSelect="SelectPlugin" />
                 }
             </div>
-            @if (HasMore)
-            {
-                <div class="plugins-more">
-                    <p class="plugins-more-hint" aria-live="polite">已显示 @VisibleCount 个，共 @_filteredPlugins.Count 个</p>
-                    <button type="button" class="btn btn-secondary" @onclick="LoadMore">加载更多</button>
-                </div>
-            }
+            <div class="plugins-more">
+                <p class="plugins-more-hint" aria-live="polite">已显示 @VisibleCount 个，共 @_filteredPlugins.Count 个</p>
+                <button type="button"
+                        class="btn btn-secondary"
+                        aria-disabled="@(HasMore ? null : "true")"
+                        @onclick="LoadMore">@LoadMoreLabel</button>
+            </div>
         }
         else if (PluginCatalog.Plugins.Count == 0)
         {
@@ -102,6 +102,8 @@
 
     private bool HasMore => VisibleCount < _filteredPlugins.Count;
 
+    private string LoadMoreLabel => HasMore ? "加载更多" : "已全部加载";
+
     private string CountLabel => SearchRanking.Normalize(_query).Length == 0
         ? $"共 {PluginCatalog.Plugins.Count} 个插件"
         : $"找到 {_filteredPlugins.Count} 个插件";
@@ -147,6 +149,11 @@
 
     private void LoadMore()
     {
+        if (!HasMore)
+        {
+            return;
+        }
+
         _visibleCount = Math.Min(_visibleCount + BatchSize, _filteredPlugins.Count);
     }
 

@@ -1,6 +1,11 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
 
 <div class="site-shell">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+
     <header class="site-header">
         <div class="container site-header-inner">
             <a class="brand" href="/" aria-label="JetBrains 激活助手 首页">
@@ -40,7 +45,7 @@
         </div>
     </header>
 
-    <main class="site-main">
+    <main id="main-content" class="site-main" tabindex="-1">
         @Body
     </main>
 
@@ -68,8 +73,57 @@
 
 @code {
     private bool _menuOpen;
+    private bool _focusFirstNavLink;
 
-    private void ToggleMenu() => _menuOpen = !_menuOpen;
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += HandleLocationChanged;
+    }
 
-    private void CloseMenu() => _menuOpen = false;
+    private void ToggleMenu()
+    {
+        _menuOpen = !_menuOpen;
+        _focusFirstNavLink = _menuOpen;
+    }
+
+    private void CloseMenu()
+    {
+        _menuOpen = false;
+        _focusFirstNavLink = false;
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (!_menuOpen)
+        {
+            return;
+        }
+
+        _menuOpen = false;
+        _focusFirstNavLink = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusFirstNavLink)
+        {
+            return;
+        }
+
+        _focusFirstNavLink = false;
+        try
+        {
+            await JS.InvokeVoidAsync("jls.focusSelector", "#site-nav a");
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        {
+            // 电路已断开等 JS 不可用场景：保持菜单展开，不打断渲染
+        }
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= HandleLocationChanged;
+    }
 }

@@ -289,7 +289,7 @@
 
 @media (max-width: 768px) {
     .sponsor {
-        gap: 2.5rem;
+        gap: var(--section-gap-compact);
     }
 
     .sponsor-card {
@@ -301,11 +301,13 @@
     }
 }
 
-@media (max-width: 540px) {
+@media (max-width: 720px) {
     .sponsor-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+}
 
+@media (max-width: 540px) {
     .sponsor-methods {
         grid-template-columns: minmax(0, 1fr);
     }
