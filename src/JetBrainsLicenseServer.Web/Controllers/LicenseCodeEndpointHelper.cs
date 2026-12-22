@@ -13,12 +13,14 @@ internal static class LicenseCodeEndpointHelper
     public static IActionResult GenerateLicense(
         LicenseCodeService service,
         string? productCode,
-        string? licenseeName,
+        string? licenseName,
         string? assigneeName,
-        string? expiryDate)
+        string? expiryDate,
+        string licenseNameField)
     {
         string? validationError = ValidateCommonParameters(
-            licenseeName,
+            licenseNameField,
+            licenseName,
             assigneeName,
             expiryDate,
             out LicenseParameters parameters);
@@ -48,6 +50,7 @@ internal static class LicenseCodeEndpointHelper
         }
 
         string? validationError = ValidateCommonParameters(
+            "licenseeName",
             licenseeName,
             assigneeName,
             expiryDate,
@@ -66,15 +69,16 @@ internal static class LicenseCodeEndpointHelper
     }
 
     private static string? ValidateCommonParameters(
-        string? licenseeName,
+        string licenseNameField,
+        string? licenseName,
         string? assigneeName,
         string? expiryDate,
         out LicenseParameters parameters)
     {
         parameters = default;
-        if (string.IsNullOrWhiteSpace(licenseeName))
+        if (string.IsNullOrWhiteSpace(licenseName))
         {
-            return CreateMissingParameterMessage("licenseeName");
+            return CreateMissingParameterMessage(licenseNameField);
         }
 
         if (string.IsNullOrWhiteSpace(assigneeName))
@@ -97,7 +101,7 @@ internal static class LicenseCodeEndpointHelper
             return $"参数 expiryDate 格式无效，应为 yyyy-MM-dd: {expiryDate}";
         }
 
-        parameters = new LicenseParameters(licenseeName, assigneeName, expiry);
+        parameters = new LicenseParameters(licenseName, assigneeName, expiry);
         return null;
     }
 

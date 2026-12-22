@@ -48,7 +48,8 @@ public sealed class DataController : ControllerBase
             productCode,
             licenseeName,
             assigneeName,
-            expiryDate);
+            expiryDate,
+            licenseNameField: "licenseeName");
     }
 
     [HttpGet("generatePluginLicense")]

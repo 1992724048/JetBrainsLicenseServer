@@ -192,6 +192,30 @@ public sealed class LicenseEndpointsTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
+    public async Task PostLicenseCode_MissingLicenseName_ReportsLicenseNameField()
+    {
+        using StringContent content = new(
+            """{"assigneeName":"张三","expiryDate":"2027-12-22"}""",
+            Encoding.UTF8,
+            "application/json");
+
+        HttpResponseMessage response = await _client.PostAsync("/license-code/generate", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("缺少必填参数: licenseName", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task GetLicenseCode_MissingLicenseeName_ReportsLicenseeNameField()
+    {
+        HttpResponseMessage response = await _client.GetAsync(
+            "/license-code/generate?assigneeName=Dev&expiryDate=2027-12-22");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("缺少必填参数: licenseeName", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task GeneratePluginLicense_WithUnknownPluginId_UsesPluginPrefixCode()
     {
         HttpResponseMessage response = await _client.GetAsync(

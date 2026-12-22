@@ -30,7 +30,8 @@ public sealed class LicenseCodeController : ControllerBase
             productCode,
             licenseeName,
             assigneeName,
-            expiryDate);
+            expiryDate,
+            licenseNameField: "licenseeName");
     }
 
     [HttpPost("generate")]
@@ -46,6 +47,7 @@ public sealed class LicenseCodeController : ControllerBase
             request.ProductCode,
             request.LicenseName,
             request.AssigneeName,
-            request.ExpiryDate);
+            request.ExpiryDate,
+            licenseNameField: "licenseName");
     }
 }

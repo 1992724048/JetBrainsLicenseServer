@@ -180,6 +180,10 @@
     }
 
     function handleModalKeyDown(event) {
+        if (event.isComposing) {
+            event.stopPropagation();
+            return;
+        }
         if (modalRegistry.size === 0) {
             return;
         }

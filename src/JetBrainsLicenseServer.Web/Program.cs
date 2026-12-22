@@ -5,7 +5,6 @@ using JetBrainsLicenseServer.Core.Licensing;
 using JetBrainsLicenseServer.Core.Storage;
 using JetBrainsLicenseServer.Web.Components;
 using JetBrainsLicenseServer.Web.Services;
-using Microsoft.Extensions.Hosting.WindowsServices;
 using Serilog;
 
 const string ServiceName = "JetBrainsLicenseServer";
@@ -27,7 +26,7 @@ if (args.Any(arg => string.Equals(arg, "--install", StringComparison.OrdinalIgno
 var webApplicationOptions = new WebApplicationOptions
 {
     Args = args,
-    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
+    ContentRootPath = AppContext.BaseDirectory,
 };
 var builder = WebApplication.CreateBuilder(webApplicationOptions);
 

@@ -49,6 +49,8 @@ cd publish
 .\JetBrainsLicenseServer.exe
 ```
 
+- 程序以自身所在目录为内容根目录，可在任意工作目录启动（无需先 `cd publish`；`appsettings.json`、`wwwroot/`、`external/`、`logs/`、`Seed/` 均相对 exe 目录解析）。
+
 临时改端口可追加配置参数：
 
 ```powershell
@@ -74,7 +76,7 @@ sc stop JetBrainsLicenseServer
 ```
 
 - 服务名：`JetBrainsLicenseServer`；显示名：`JetBrains License Server`。
-- 服务运行时的内容根目录为 exe 所在目录（`external/`、`logs/`、`Seed/` 均相对 exe 目录解析）。
+- 服务运行时的内容根目录为 exe 所在目录（与控制台模式一致，`external/`、`logs/`、`Seed/` 均相对 exe 目录解析）。
 - `--install` 在服务已存在时给出提示并返回成功（不重复创建）；`--uninstall` 在服务不存在时同样给出提示并返回成功；非管理员执行会给出明确错误提示。
 
 ## 配置

@@ -64,6 +64,22 @@ public sealed class UiShellTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
+    public async Task GetHomePage_LinksAppFaviconFiles()
+    {
+        string html = await _client.GetStringAsync("/");
+        Assert.Contains("<link rel=\"icon\" href=\"/img/favicon.ico\" sizes=\"any\">", html, StringComparison.Ordinal);
+        Assert.Contains("<link rel=\"icon\" type=\"image/png\" href=\"/img/favicon.png\">", html, StringComparison.Ordinal);
+
+        HttpResponseMessage icoResponse = await _client.GetAsync("/img/favicon.ico");
+        Assert.Equal(HttpStatusCode.OK, icoResponse.StatusCode);
+        Assert.NotEmpty(await icoResponse.Content.ReadAsByteArrayAsync());
+
+        HttpResponseMessage pngResponse = await _client.GetAsync("/img/favicon.png");
+        Assert.Equal(HttpStatusCode.OK, pngResponse.StatusCode);
+        Assert.NotEmpty(await pngResponse.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
     public async Task GetStylesheets_KeepReducedMotionAndResponsiveBreaks()
     {
         string appCss = await _client.GetStringAsync("/css/app.css");
