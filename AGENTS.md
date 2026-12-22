@@ -16,7 +16,7 @@ JetBrains License Server 的 C# / ASP.NET Core 重构（原 Java 17 / Spring Boo
 - `JetBrainsLicenseServer.Web`：ASP.NET Core 主机 + Blazor 交互式服务端组件 + MVC 控制器。`AssemblyName=JetBrainsLicenseServer`、`RootNamespace=JetBrainsLicenseServer.Web`；`Program` 为 `public partial class Program`（供 `WebApplicationFactory` 集成测试）。
 - `JetBrainsLicenseServer.Tests`：xUnit 测试工程（引用 Core 与 Web）。
 - Web 宿主（`Program.cs`）：支持 Windows 服务与直接运行（服务宿主 ContentRoot = `AppContext.BaseDirectory`）；Serilog 写控制台与 `logs/JetBrainsLicenseServer-*.log`（按天滚动、保留 30 天）；配置节 `Kestrel` / `XBase64` / `Plugins` / `Storage`（`StoragePathResolver` 解析 external 与 Seed 根目录），环境变量 `XBASE64_DOMAIN` 覆盖 `XBase64:Domain`；启动时依次种子补齐 → 证书确保 → ja-netfilter 初始化。
-- MVC 控制器（`Controllers/`）：`LicenseServerController` 提供 `/rpc/{obtainTicket,ping,prolongTicket,releaseTicket}.action` 协议端点（不限 HTTP 方法，响应为带 SHA1withRSA 签名注释的 XML，`text/xml; charset=UTF-8`）。
+- MVC 控制器（`Controllers/`）：`LicenseServerController` 提供 `/rpc/{obtainTicket,ping,prolongTicket,releaseTicket}.action` 协议端点（不限 HTTP 方法，响应为带 SHA1withRSA 签名注释的 XML，`text/xml; charset=UTF-8`）；`LicenseCodeController` 与 `DataController` 提供激活码生成（`/license-code/generate` GET/POST、`/api/generateLicense`、`/api/generatePluginLicense`，响应 `text/plain; charset=UTF-8`，必填参数缺失或日期非 `yyyy-MM-dd` 返回 400）与数据接口（`/api/products`、`/api/plugins`、`/api/downloadAgent` 302 → `/ja-netfilter`）；`ZipController` 提供 `/ja-netfilter` 附件下载。
 - 依赖方向：Web → Core；Core 不依赖 ASP.NET；Tests → Core（+ 必要的 Web 集成测试）。
 - 解决方案文件：`JetBrainsLicenseServer.sln`。
 
@@ -41,7 +41,7 @@ JetBrainsLicenseServer/
 │  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
 │     ├─ Program.cs                      # 宿主装配：DI、Serilog、配置、启动初始化
 │     ├─ Components/                     # App.razor、Routes.razor、Layout/、Pages/
-│     ├─ Controllers/                    # LicenseServerController（/rpc 协议端点）
+│     ├─ Controllers/                    # LicenseServerController（/rpc 协议端点）、LicenseCodeController、DataController、ZipController、LicenseCodeEndpointHelper
 │     ├─ Properties/launchSettings.json
 │     ├─ Seed/                           # external 初始种子（随构建/发布复制到输出 Seed/）
 │     │  ├─ data/                        # product.json（20 条）、plugin.json（1009 条）
@@ -60,10 +60,10 @@ JetBrainsLicenseServer/
       ├─ Search/                          # SearchRankingTests
       ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
       ├─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、TestWebAppFactory（集成测试宿主）、CertTestUtil、FakePluginApiClient、RecordingLogger
-      └─ Web/                            # StoragePathResolverTests、LicenseServerControllerTests（/rpc 集成测试）
+      └─ Web/                            # StoragePathResolverTests、LicenseServerControllerTests（/rpc 集成测试）、LicenseEndpointsTests（激活码 / 数据 / 下载集成测试）
 ```
 
-后续任务将按设计文档补充 `Web` 下的 `wwwroot/{css,fonts,js,img}` 等目录与其余控制器（LicenseCode / Data / Zip）。
+后续任务将按设计文档补充 `Web` 下的 `wwwroot/{css,fonts,js,img}` 等目录与 Blazor 页面。
 
 ## Build
 
