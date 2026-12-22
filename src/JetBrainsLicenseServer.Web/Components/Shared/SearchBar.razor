@@ -1,0 +1,52 @@
+<div class="search-bar">
+    <svg class="search-bar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M16.5 16.5L21 21" />
+    </svg>
+    <input @ref="_input"
+           class="search-bar-input"
+           type="search"
+           value="@Value"
+           placeholder="@Placeholder"
+           aria-label="@AccessibleLabel"
+           autocomplete="off"
+           spellcheck="false"
+           @oninput="HandleInputAsync" />
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" class="search-bar-clear" aria-label="清空搜索" title="清空搜索" @onclick="ClearAsync">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+        </button>
+    }
+</div>
+
+@code {
+    private ElementReference _input;
+
+    [Parameter]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter]
+    public string Placeholder { get; set; } = "搜索";
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    private string AccessibleLabel => string.IsNullOrWhiteSpace(Label) ? Placeholder : Label;
+
+    private Task HandleInputAsync(ChangeEventArgs args)
+    {
+        return ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+    }
+
+    private async Task ClearAsync()
+    {
+        await ValueChanged.InvokeAsync(string.Empty);
+        await _input.FocusAsync();
+    }
+}

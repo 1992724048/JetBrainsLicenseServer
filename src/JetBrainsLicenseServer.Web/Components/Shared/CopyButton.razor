@@ -1,0 +1,105 @@
+@inject IJSRuntime JS
+@implements IDisposable
+
+<button type="button" class="@CssClass" @onclick="CopyAsync">
+    @if (_state == CopyState.Copied)
+    {
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+    }
+    else
+    {
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="9" y="9" width="11" height="11" rx="1" />
+            <path d="M5 15V5a1 1 0 0 1 1-1h10" />
+        </svg>
+    }
+    <span aria-live="polite">@Label</span>
+</button>
+
+@code {
+    private static readonly TimeSpan ResetDelay = TimeSpan.FromSeconds(2);
+
+    private CopyState _state;
+    private CancellationTokenSource? _resetTimer;
+    private bool _disposed;
+
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    private string CssClass => _state switch
+    {
+        CopyState.Copied => "copy-btn is-copied",
+        CopyState.Failed => "copy-btn is-failed",
+        _ => "copy-btn"
+    };
+
+    private string Label => _state switch
+    {
+        CopyState.Copied => "已复制",
+        CopyState.Failed => "复制失败",
+        _ => "复制"
+    };
+
+    private async Task CopyAsync()
+    {
+        bool copied;
+        try
+        {
+            copied = await JS.InvokeAsync<bool>("jls.copyText", Text);
+        }
+        catch (JSException)
+        {
+            copied = false;
+        }
+
+        _state = copied ? CopyState.Copied : CopyState.Failed;
+        ScheduleReset();
+    }
+
+    private void ScheduleReset()
+    {
+        _resetTimer?.Cancel();
+        _resetTimer?.Dispose();
+
+        var timer = new CancellationTokenSource();
+        _resetTimer = timer;
+        _ = ResetAsync(timer, timer.Token);
+    }
+
+    private async Task ResetAsync(CancellationTokenSource timer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(ResetDelay, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_disposed || !ReferenceEquals(_resetTimer, timer))
+        {
+            return;
+        }
+
+        _state = CopyState.Idle;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _resetTimer?.Cancel();
+        _resetTimer?.Dispose();
+        _resetTimer = null;
+    }
+
+    private enum CopyState
+    {
+        Idle,
+        Copied,
+        Failed
+    }
+}

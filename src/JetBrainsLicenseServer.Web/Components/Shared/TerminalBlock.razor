@@ -1,0 +1,21 @@
+<div class="terminal-block">
+    <div class="terminal-block-bar">
+        @if (!string.IsNullOrWhiteSpace(Title))
+        {
+            <span class="terminal-block-title">@Title</span>
+        }
+        <CopyButton Text="@Command" />
+    </div>
+    <div class="terminal-block-body">
+        <span class="terminal-prompt" aria-hidden="true">$</span>
+        <pre class="terminal-command"><code>@Command</code></pre>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Command { get; set; } = string.Empty;
+}

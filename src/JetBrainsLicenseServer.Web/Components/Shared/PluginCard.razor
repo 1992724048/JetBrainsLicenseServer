@@ -1,0 +1,29 @@
+<button type="button" class="plugin-card" aria-label="@($"{Plugin.Name}：生成激活码")" @onclick="SelectAsync">
+    <span class="plugin-card-icon">
+        <img alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/img/plugin.svg';" src="@IconSource" />
+    </span>
+    <span class="plugin-card-name">@Plugin.Name</span>
+    <span class="plugin-card-meta">@MetaLabel</span>
+    <span class="plugin-card-action" aria-hidden="true">
+        生成激活码
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+    </span>
+</button>
+
+@code {
+    private const string FallbackIcon = "/img/plugin.svg";
+
+    [Parameter, EditorRequired]
+    public PluginInfo Plugin { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public EventCallback<PluginInfo> OnSelect { get; set; }
+
+    private string IconSource => string.IsNullOrWhiteSpace(Plugin.Icon) ? FallbackIcon : Plugin.Icon;
+
+    private string MetaLabel => string.IsNullOrWhiteSpace(Plugin.ProductCode) ? $"#{Plugin.Id}" : Plugin.ProductCode;
+
+    private Task SelectAsync() => OnSelect.InvokeAsync(Plugin);
+}

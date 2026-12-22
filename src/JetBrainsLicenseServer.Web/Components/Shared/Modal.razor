@@ -1,0 +1,129 @@
+@inject IJSRuntime JS
+
+@if (IsOpen)
+{
+    <div class="modal-layer" @onkeydown="HandleKeyDownAsync">
+        <div class="modal-backdrop" @onclick="RequestCloseAsync" aria-hidden="true"></div>
+
+        <div id="@_dialogId"
+             class="modal-frame"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="@(HasTitle ? TitleId : null)"
+             aria-label="@(HasTitle ? null : AccessibleLabel)"
+             tabindex="-1">
+            <div class="modal-border">
+                <div class="modal-panel">
+                    <header class="modal-head">
+                        <div class="modal-heading">
+                            @if (!string.IsNullOrWhiteSpace(Eyebrow))
+                            {
+                                <p class="eyebrow">@Eyebrow</p>
+                            }
+                            @if (HasTitle)
+                            {
+                                <h2 id="@TitleId" class="modal-title">@Title</h2>
+                            }
+                        </div>
+                        <button type="button" class="icon-btn modal-close" aria-label="关闭弹窗" title="关闭" @onclick="RequestCloseAsync">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
+                        </button>
+                    </header>
+                    <div class="modal-body">
+                        @ChildContent
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private const string FocusableSelector =
+        "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+    private readonly string _dialogId = $"modal-{Guid.NewGuid():N}";
+    private bool _wasOpen;
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public string? Eyebrow { get; set; }
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private bool HasTitle => !string.IsNullOrWhiteSpace(Title);
+
+    private string TitleId => $"{_dialogId}-title";
+
+    private string AccessibleLabel => string.IsNullOrWhiteSpace(Eyebrow) ? "对话框" : Eyebrow;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!IsOpen)
+        {
+            _wasOpen = false;
+            return;
+        }
+
+        if (_wasOpen)
+        {
+            return;
+        }
+
+        _wasOpen = true;
+        await FocusInitialElementAsync();
+    }
+
+    private async Task FocusInitialElementAsync()
+    {
+        string[] selectors =
+        [
+            $"#{_dialogId} .modal-body :is({FocusableSelector})",
+            $"#{_dialogId} :is({FocusableSelector})",
+            $"#{_dialogId}"
+        ];
+
+        foreach (var selector in selectors)
+        {
+            try
+            {
+                if (await JS.InvokeAsync<bool>("jls.focusSelector", selector))
+                {
+                    return;
+                }
+            }
+            catch (JSException)
+            {
+                // 电路已断开等 JS 不可用场景：放弃聚焦，不打断渲染
+                return;
+            }
+        }
+    }
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key is "Escape" or "Esc")
+        {
+            await RequestCloseAsync();
+        }
+    }
+
+    private async Task RequestCloseAsync()
+    {
+        if (OnClose.HasDelegate)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+}
