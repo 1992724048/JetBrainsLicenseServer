@@ -1,0 +1,75 @@
+# AGENTS.md
+
+本文件是项目的活文档：源码树、构建、测试、架构、约定等变更后须同步更新，并与代码改动用同一个提交。
+
+## Overview
+
+JetBrains License Server 的 C# / ASP.NET Core 重构（原 Java 17 / Spring Boot 4 版本迁移）。目标为无窗口的 Windows 服务应用：
+
+- 保留除 JRebel 外的全部 HTTP 功能、协议与既有 `external/` 数据兼容。
+- WebUI 使用 Blazor Web App（Interactive Server），按 Bun 当前线上新版风格重做。
+- 默认监听 `0.0.0.0:10768`；不实现 JRebel（`/guid`、`/jrebel/*`、`/agent/leases*`），不做登录 / 数据库 / i18n / Linux / Docker。
+
+## Architecture
+
+- `JetBrainsLicenseServer.Core`：类库（net10.0），领域逻辑（激活码、证书、XML 协议、产品 / 插件数据、ja-netfilter、存储路径），**不依赖 ASP.NET Core**。
+- `JetBrainsLicenseServer.Web`：ASP.NET Core 主机 + Blazor 交互式服务端组件 + MVC 控制器。`AssemblyName=JetBrainsLicenseServer`、`RootNamespace=JetBrainsLicenseServer.Web`；`Program` 为 `public partial class Program`（供 `WebApplicationFactory` 集成测试）。
+- `JetBrainsLicenseServer.Tests`：xUnit 测试工程（引用 Core 与 Web）。
+- 依赖方向：Web → Core；Core 不依赖 ASP.NET；Tests → Core（+ 必要的 Web 集成测试）。
+- 解决方案文件：`JetBrainsLicenseServer.sln`。
+
+## Source Tree
+
+```text
+JetBrainsLicenseServer/
+├─ JetBrainsLicenseServer.sln
+├─ Directory.Build.props        # Nullable / ImplicitUsings / TreatWarningsAsErrors
+├─ NuGet.config                 # 仅启用 nuget.org 包源（隔离机器级源配置）
+├─ AGENTS.md
+├─ .gitignore
+├─ src/
+│  ├─ JetBrainsLicenseServer.Core/       # 领域逻辑类库
+│  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
+│     ├─ Program.cs
+│     ├─ Components/                     # App.razor、Routes.razor、Layout/、Pages/
+│     ├─ Properties/launchSettings.json
+│     ├─ appsettings.json
+│     └─ wwwroot/
+└─ tests/
+   └─ JetBrainsLicenseServer.Tests/      # xUnit 测试
+```
+
+后续任务将按设计文档补充 `Core` 下的 `Licensing/`、`Certificates/`、`Protocol/`、`Data/`、`Agent/`、`Storage/`，`Web` 下的 `Controllers/`、`Seed/`、`wwwroot/{css,fonts,js,img}` 等目录。
+
+## Build
+
+- 构建：`dotnet build JetBrainsLicenseServer.sln`（要求 0 warnings、0 errors；`TreatWarningsAsErrors=true` 在 `Directory.Build.props` 统一开启）。
+- 发布（后续任务）：`dotnet publish src/JetBrainsLicenseServer.Web -c Release -r win-x64 --self-contained true -o publish`。
+- 目标框架：`net10.0`；平台：Windows win-x64。
+
+## Test
+
+- 测试：`dotnet test JetBrainsLicenseServer.sln`（要求全绿）。
+- 迭代期间只跑受影响范围测试；交付前对最终状态跑一次全量 build + test。
+
+## Conventions
+
+- 命名遵循 .NET 官方惯例（项目级约定，优先于全局默认命名表）：
+  - 类型 / 方法 / 属性：`PascalCase`
+  - 参数 / 局部变量：`camelCase`
+  - 私有字段：`_camelCase`
+  - 异步方法：`Async` 后缀
+- `Nullable` 与 `ImplicitUsings` 全项目启用；`TreatWarningsAsErrors=true`（零警告门禁）。
+- 提交：Conventional Commits（type/scope 英文，描述与正文中文）；每任务一个独立 commit；不 push。
+- `docs/superpowers/`、`.superpowers/` 等本地工作目录不入库（见 `.gitignore`）。
+- 代码规范遵守全局 standards：单文件规模控制（约 500 行上限）、圈复杂度阈值、禁止无意义注释、UI 零外链等。
+
+## Dependencies
+
+| 项目 | 依赖 |
+| --- | --- |
+| Core | 无（仅 .NET 10 BCL） |
+| Web | 项目引用 Core |
+| Tests | 项目引用 Core、Web；`xunit` 2.9.3、`xunit.runner.visualstudio` 3.1.4、`Microsoft.NET.Test.Sdk` 17.14.1、`coverlet.collector` 6.0.4 |
+
+包源由根目录 `NuGet.config` 固定为 nuget.org。

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\JetBrainsLicenseServer.Core\JetBrainsLicenseServer.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <AssemblyName>JetBrainsLicenseServer</AssemblyName>
+    <RootNamespace>JetBrainsLicenseServer.Web</RootNamespace>
+  </PropertyGroup>
+
+</Project>
