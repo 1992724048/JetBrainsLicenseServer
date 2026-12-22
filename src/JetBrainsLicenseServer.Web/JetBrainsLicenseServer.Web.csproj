@@ -26,4 +26,8 @@
     <RootNamespace>JetBrainsLicenseServer.Web</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(EmbeddedPayload)' != ''">
+    <EmbeddedResource Include="$(EmbeddedPayload)" LogicalName="JetBrainsLicenseServer.payload.zip" />
+  </ItemGroup>
+
 </Project>

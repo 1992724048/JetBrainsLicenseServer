@@ -15,7 +15,8 @@ JetBrains License Server 的 C# / ASP.NET Core 重构（原 Java 17 / Spring Boo
 - `JetBrainsLicenseServer.Core`：类库（net10.0），领域逻辑（激活码、证书、XML 协议、产品 / 插件数据、ja-netfilter、存储路径），**不依赖 ASP.NET Core**。
 - `JetBrainsLicenseServer.Web`：ASP.NET Core 主机 + Blazor 交互式服务端组件 + MVC 控制器。`AssemblyName=JetBrainsLicenseServer`、`RootNamespace=JetBrainsLicenseServer.Web`；`Program` 为 `public partial class Program`（供 `WebApplicationFactory` 集成测试）。
 - `JetBrainsLicenseServer.Tests`：xUnit 测试工程（引用 Core 与 Web）。
-- Web 宿主（`Program.cs`）：支持 Windows 服务与直接运行（ContentRoot 固定为 `AppContext.BaseDirectory`，任意工作目录启动均可）；支持 `--install` / `--uninstall` 服务安装与卸载命令（`WindowsServiceInstaller`，早于 Web 宿主构建执行并返回退出码：需管理员权限，经 `sc.exe` 创建 / 停止并删除，已存在或不存在时给出幂等提示）；配置节 `Logs`（`Logs:Enabled` 缺省 true：true 时 Serilog 写控制台与 `logs/JetBrainsLicenseServer-*.log`（按天滚动、保留 30 天）；false 时不注册 Serilog 并 `ClearProviders` 关闭全部日志输出（含 Windows 服务 EventLog 通道）且不创建 `logs/` 目录，由 `Services/LoggingSwitch` 判定）、`Kestrel` / `XBase64` / `Plugins` / `Storage`（`StoragePathResolver` 解析 external 与 Seed 根目录），环境变量 `XBASE64_DOMAIN` 覆盖 `XBase64:Domain`；启动时依次种子补齐 → 证书确保 → ja-netfilter 初始化；后台服务 `PluginRefreshWorker` 在 `Plugins:RefreshEnabled=true` 时启动刷新一次插件缓存后结束（无定时循环；`false` 时记日志后跳过）。
+- Web 宿主（`Program.cs`）：支持 Windows 服务与直接运行（ContentRoot 固定为 `AppContext.BaseDirectory`，任意工作目录启动均可）；支持 `--install` / `--uninstall` 服务安装与卸载命令（`WindowsServiceInstaller`，早于 Web 宿主构建执行并返回退出码：需管理员权限，经 `sc.exe` 创建 / 停止并删除，已存在或不存在时给出幂等提示）；随后在 `WebApplication.CreateBuilder` 之前从程序集读取内嵌资源 `JetBrainsLicenseServer.payload.zip` 并调用 `EmbeddedPayloadBootstrapper.EnsureExtracted` 解压到 `AppContext.BaseDirectory`（详见「单文件自解压发布」）；配置节 `Logs`（`Logs:Enabled` 缺省 true：true 时 Serilog 写控制台与 `logs/JetBrainsLicenseServer-*.log`（按天滚动、保留 30 天）；false 时不注册 Serilog 并 `ClearProviders` 关闭全部日志输出（含 Windows 服务 EventLog 通道）且不创建 `logs/` 目录，由 `Services/LoggingSwitch` 判定）、`Kestrel` / `XBase64` / `Plugins` / `Storage`（`StoragePathResolver` 解析 external 与 Seed 根目录），环境变量 `XBASE64_DOMAIN` 覆盖 `XBase64:Domain`；启动时依次种子补齐 → 证书确保 → ja-netfilter 初始化；后台服务 `PluginRefreshWorker` 在 `Plugins:RefreshEnabled=true` 时启动刷新一次插件缓存后结束（无定时循环；`false` 时记日志后跳过）。
+- 单文件自解压发布：`scripts/publish-singlefile.ps1`（`-OutputDir` 默认 `publish`，相对仓库根解析；两段式：① 框架依赖发布到 `.temp/singlefile-stage`；② 把 `wwwroot/**`、`JetBrainsLicenseServer.staticwebassets.endpoints.json`、`appsettings.json`、`Seed/**` 按相对路径打包为 `.temp/singlefile-payload.zip`；③ `PublishSingleFile=true` + `-p:EmbeddedPayload=<zip 绝对路径>` 重新发布；④ 清理输出目录非 exe 残留并断言只剩 `JetBrainsLicenseServer.exe`）。Web csproj 仅在 `$(EmbeddedPayload)` 非空时以 `LogicalName=JetBrainsLicenseServer.payload.zip` 条件嵌入 `<EmbeddedResource>`。`Services/EmbeddedPayloadBootstrapper`（`EnsureExtracted(Stream? payload, string targetDirectory)`）：payload 为 null → no-op 返回 false；否则算 payload SHA-256（大写 hex，`Convert.ToHexString`）与 `<targetDirectory>/payload.stamp` 比对，且 `<targetDirectory>/JetBrainsLicenseServer.staticwebassets.endpoints.json` 存在 → 已最新返回 false；否则删除旧 `<targetDirectory>/wwwroot` → 解压全部条目到 targetDirectory（已存在的 `appsettings.json` 跳过不覆盖）→ 写 `payload.stamp` → 返回 true；解压异常由 `Program.cs` 捕获、打印 `内嵌资源解压失败` 并返回退出码 1。发布产物为框架依赖单文件 exe（目标机需 .NET 10 运行时）。
 - MVC 控制器（`Controllers/`）：`LicenseServerController` 提供 `/rpc/{obtainTicket,ping,prolongTicket,releaseTicket}.action` 协议端点（不限 HTTP 方法，响应为带 SHA1withRSA 签名注释的 XML，`text/xml; charset=UTF-8`）；`LicenseCodeController` 与 `DataController` 提供激活码生成（`/license-code/generate` GET/POST、`/api/generateLicense`、`/api/generatePluginLicense`，响应 `text/plain; charset=UTF-8`，必填参数缺失或日期非 `yyyy-MM-dd` 返回 400）与数据接口（`/api/products`、`/api/plugins`、`/api/downloadAgent` 302 → `/ja-netfilter`）；`ZipController` 提供 `/ja-netfilter` 附件下载；`LicenseCodeEndpointHelper` 共用参数校验与响应构造，`GenerateLicenseRequest` 为 POST JSON 请求体模型。
 - WebUI 地基（Bun 当前线上新版风格，前端零外链）：设计 token 在 `wwwroot/css/tokens.css`（浅色 `:root` / 深色 `html[data-theme="dark"]`，设计 §8.1 全表）；全局基础样式（@font-face、排版、按钮 / 卡片 / 切角 / 页头页脚）在 `wwwroot/css/app.css`；共享组件样式（弹窗、复制按钮、代码块 / 终端块、搜索框、产品 / 插件卡片）在 `wwwroot/css/components.css`；页面专属样式在独立文件 `wwwroot/css/home.css`（首页与配置弹窗表单）、`wwwroot/css/products.css`（产品页、生成激活码弹窗与结果弹窗；通用 `.form-field`/`.form-label`/`.form-input`/`.form-error` 复用 `home.css` 的全局定义）与 `wwwroot/css/plugins.css`（插件页与加载更多）；字体为本地 woff2（`wwwroot/fonts/`：Archivo 变量字、Martian Mono 等宽）；`wwwroot/js/interop.js` 暴露 `window.jls`（`copyText`、`getPref`/`setPref`、`initTheme`/`toggleTheme`、`focusSelector`、`openModal`/`closeModal`（弹窗焦点陷阱 + ESC 回调（IME 组合输入期间忽略）+ 关闭后焦点归还））。`App.razor` 在 `<head>` 引 tokens.css / app.css / components.css / home.css / products.css / plugins.css / interop.js、favicon（`img/favicon.ico`（`sizes="any"`）与 `img/favicon.png`）并内联 `jls.initTheme()` 防主题闪烁；`Routes` / `HeadOutlet` 全局 `InteractiveServer`；`Layout/MainLayout.razor` 为布局壳（「跳到主要内容」skip-link + `main#main-content`；sticky Header：品牌 + 首页 / 产品 / 插件导航 + 主题切换 + 窄屏折叠菜单（≤768px 折叠，展开后聚焦首个导航项，路由变化或点击链接自动收起）；`@Body`；深色 Footer `#0D0A0C`），`Layout/ThemeToggle.razor` 为深浅主题切换按钮（太阳 / 月亮图标按 `html[data-theme]` 由 CSS 切换，`data-theme-toggle` 的 `aria-label`/`title` 由 `jls` 主题函数同步）。主题默认跟随系统，localStorage 键 `theme`。响应式：网格 <720px 单列（产品 / 插件卡片），触控目标 ≥44px（代码块标题栏复制按钮以伪元素扩展热区至 44px），`--section-gap-compact`（2.5rem）用于移动端区块间距与首页亮粉收尾区块的负外边距；`prefers-reduced-motion` 全局关闭动效（app.css 末尾）。
 - 首页与用户配置：`Services/UserPreferences`（scoped，经 `jls.getPref`/`setPref` 读写 localStorage 键 `licenseName` / `assigneeName`；`UserConfig` record：`LicenseName`、`AssigneeName`、`IsConfigured`）。`Pages/Home.razor` 为正式首页（Hero、当前配置卡、ja-netfilter 下载卡、激活方式两卡：「激活码激活」→ `/products`、「服务器激活」显示 `NavigationManager.BaseUri` + `CopyButton`；底部亮粉收尾区块 `#FF1F8F` 底黑字）；`OnAfterRenderAsync` 首次渲染后读取配置，不完整时自动打开 `ConfigDialog`（预渲染期不访问 JS）；`/ja-netfilter` 下载链接带 `download` 属性（不被 Blazor 导航拦截）。
@@ -35,6 +36,8 @@ JetBrainsLicenseServer/
 ├─ AGENTS.md
 ├─ README.md                    # 使用说明（构建 / 发布 / 服务 / 配置 / external 迁移 / 端点清单）
 ├─ .gitignore
+├─ scripts/
+│  └─ publish-singlefile.ps1     # 单 exe 自解压发布（内嵌 wwwroot/清单/appsettings/Seed，两段式发布并断言只剩 exe）
 ├─ src/
 │  ├─ JetBrainsLicenseServer.Core/       # 领域逻辑类库
 │  │  ├─ Agent/                           # JaNetfilterPackager
@@ -56,7 +59,7 @@ JetBrainsLicenseServer/
 │     │  ├─ data/                        # product.json（20 条）、plugin.json（1009 条）
 │     │  ├─ certificate/                 # code-root.key、server-root.key
 │     │  └─ agent/                       # ja-netfilter.zip
-│     ├─ Services/                       # UserPreferences.cs（localStorage 用户配置）、StoragePathResolver.cs、LoggingSwitch.cs（Logs:Enabled 日志开关）、PluginRefreshWorker.cs（后台插件刷新）、WindowsServiceInstaller.cs（服务安装 / 卸载命令）
+│     ├─ Services/                       # UserPreferences.cs（localStorage 用户配置）、StoragePathResolver.cs、LoggingSwitch.cs（Logs:Enabled 日志开关）、PluginRefreshWorker.cs（后台插件刷新）、EmbeddedPayloadBootstrapper.cs（单文件内嵌 payload 首次 / 升级解压）、WindowsServiceInstaller.cs（服务安装 / 卸载命令）
 │     ├─ appsettings.json
 │     └─ wwwroot/
 │        ├─ css/                         # tokens.css（设计 token 浅 / 深全表）、app.css（全局基础样式）、components.css（共享组件样式）、home.css（首页与配置弹窗）、products.css（产品页与激活码 / 结果弹窗）、plugins.css（插件页与加载更多）
@@ -73,18 +76,18 @@ JetBrainsLicenseServer/
       ├─ Search/                          # SearchRankingTests
       ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
       ├─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、TestWebAppFactory（集成测试宿主）、CertTestUtil、FakePluginApiClient、RecordingLogger
-      └─ Web/                            # StoragePathResolverTests、LicenseServerControllerTests（/rpc 集成测试）、LicenseEndpointsTests（激活码 / 数据 / 下载集成测试）、ProductsPageTests（/products 页面渲染集成测试）、PluginsPageTests（/plugins 页面渲染与首屏分批集成测试）、UiShellTests（3 页壳层冒烟：200 + 零外链、首页列表语义、interop 弹窗 / 主题 API、响应式与 reduced-motion 样式）、PluginRefreshWorkerTests（启动刷新单测：刷新一次后完成 / 禁用不刷新）、WindowsServiceInstallerTests、LoggingSwitchTests（Logs:Enabled 开关判定：true / false / 缺省）
+      └─ Web/                            # StoragePathResolverTests、LicenseServerControllerTests（/rpc 集成测试）、LicenseEndpointsTests（激活码 / 数据 / 下载集成测试）、ProductsPageTests（/products 页面渲染集成测试）、PluginsPageTests（/plugins 页面渲染与首屏分批集成测试）、UiShellTests（3 页壳层冒烟：200 + 零外链、首页列表语义、interop 弹窗 / 主题 API、响应式与 reduced-motion 样式）、PluginRefreshWorkerTests（启动刷新单测：刷新一次后完成 / 禁用不刷新）、WindowsServiceInstallerTests、LoggingSwitchTests（Logs:Enabled 开关判定：true / false / 缺省）、EmbeddedPayloadBootstrapperTests（单文件 payload 解压：null no-op / 解压与 stamp 哈希 / 已最新跳过 / 升级重解压清旧 wwwroot / 不覆盖已有 appsettings / 清单缺失重解压）
 ```
 
 ## Build
 
 - 构建：`dotnet build JetBrainsLicenseServer.sln`（要求 0 warnings、0 errors；`TreatWarningsAsErrors=true` 在 `Directory.Build.props` 统一开启）。
-- 发布：`dotnet publish src/JetBrainsLicenseServer.Web -c Release -r win-x64 --self-contained true -o publish`（自包含，目标机无需 .NET 运行时；产物目录 `publish/` 已列入 `.gitignore`，不入库）。
+- 发布：`pwsh -File scripts\publish-singlefile.ps1`（单文件自解压发布，产出唯一产物 `publish/JetBrainsLicenseServer.exe`；框架依赖，目标机需 .NET 10 运行时；`publish/` 与 `.temp/` 已列入 `.gitignore`，不入库）。首次运行自动解压内嵌的 `wwwroot/`、静态资源清单、`Seed/` 与默认 `appsettings.json` 到 exe 目录并写 `payload.stamp`，后续启动零解压；升级（payload 哈希变化）清理旧 `wwwroot/` 重解压且不覆盖已有 `appsettings.json`。
 - 目标框架：`net10.0`；平台：Windows win-x64。
 
 ## Test
 
-- 测试：`dotnet test JetBrainsLicenseServer.sln`（要求全绿；当前 176 个测试通过）。
+- 测试：`dotnet test JetBrainsLicenseServer.sln`（要求全绿；当前 182 个测试通过）。
 - 集成测试：`TestSupport/TestWebAppFactory`（`WebApplicationFactory<Program>`）通过 `Storage:ExternalRoot` 指向临时目录、`Storage:SeedRoot` 指向 `TestSeed`，并设置 `Plugins:RefreshEnabled=false` 禁用后台插件刷新，测试结束后清理临时目录。
 - 迭代期间只跑受影响范围测试；交付前对最终状态跑一次全量 build + test。
 

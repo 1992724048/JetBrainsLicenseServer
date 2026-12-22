@@ -23,6 +23,17 @@ if (args.Any(arg => string.Equals(arg, "--install", StringComparison.OrdinalIgno
     return WindowsServiceInstaller.Run(args);
 }
 
+try
+{
+    using Stream? payload = typeof(Program).Assembly.GetManifestResourceStream(EmbeddedPayloadBootstrapper.PayloadResourceName);
+    EmbeddedPayloadBootstrapper.EnsureExtracted(payload, AppContext.BaseDirectory);
+}
+catch (Exception exception)
+{
+    Console.Error.WriteLine($"内嵌资源解压失败: {exception.Message}");
+    return 1;
+}
+
 var webApplicationOptions = new WebApplicationOptions
 {
     Args = args,

@@ -14,12 +14,12 @@ JetBrains 系列产品许可证服务器（.NET 10 / ASP.NET Core 10 + Blazor We
 - 产品与插件数据：内置 20 条产品、1009 条插件种子；插件列表在启动时后台刷新一次（不再定时刷新）。
 - ja-netfilter 工具包：自动生成 `power.conf` / `xbase64.conf` 并重新打包，经 `/ja-netfilter` 下载。
 - Web 界面：首页（当前配置、下载、激活方式）、产品页、插件页；本地字体与资源，无任何外部 CDN 引用。
-- 部署形态：Windows 服务（`--install` / `--uninstall` 命令）或控制台直接运行；日志默认写入 `logs/`（按天滚动、保留 30 天），可通过 `Logs:Enabled=false` 关闭全部日志输出。
+- 部署形态：单文件自解压发布（脚本一键产出单个 `JetBrainsLicenseServer.exe`，内嵌网页资源、种子与默认配置，首次运行自动解压）；支持 Windows 服务（`--install` / `--uninstall` 命令）或控制台直接运行；日志默认写入 `logs/`（按天滚动、保留 30 天），可通过 `Logs:Enabled=false` 关闭全部日志输出。
 
 ## 环境要求
 
 - Windows win-x64（Windows 10 / 11 或 Windows Server）。
-- 构建与测试需要 .NET SDK 10 及以上；发布产物为自包含，运行无需安装 .NET 运行时。
+- 构建、测试与发布需要 .NET SDK 10 及以上；发布产物为框架依赖单文件 exe，运行机器需安装 .NET 10 运行时（ASP.NET Core Runtime 10，或 .NET SDK 10）。
 
 ## 构建与测试
 
@@ -33,12 +33,16 @@ dotnet test JetBrainsLicenseServer.sln
 
 ## 发布
 
+在仓库根目录执行一键脚本，产出单个 exe：
+
 ```powershell
-dotnet publish src/JetBrainsLicenseServer.Web -c Release -r win-x64 --self-contained true -o publish
+pwsh -File scripts\publish-singlefile.ps1
 ```
 
-- 产物位于 `publish/`（已列入 `.gitignore`，不提交入库），包含 `JetBrainsLicenseServer.exe`、运行库、`Seed/`、`wwwroot/` 等。
-- 发布目录可直接整体复制到目标机器运行。
+- 产物为 `publish/JetBrainsLicenseServer.exe`（`publish/` 已列入 `.gitignore`，不提交入库），目录内只有这一个文件；脚本结束前会清理非 exe 残留并断言只含该 exe。
+- 脚本采用两段式发布：先做一次框架依赖发布到 `.temp/singlefile-stage/`，把 `wwwroot/**`、静态资源清单 `JetBrainsLicenseServer.staticwebassets.endpoints.json`、`appsettings.json`、`Seed/**` 打包为 `.temp/singlefile-payload.zip`；再以 `PublishSingleFile=true` 并把该 zip 内嵌进程序集重新发布。
+- 可选参数 `-OutputDir <目录>` 指定输出目录（默认 `publish`，相对仓库根目录解析）。
+- 发布机器需 .NET SDK 10；目标机器只需该 exe 与已安装的 .NET 10 运行时，单文件复制即可运行。
 
 ## 运行
 
@@ -50,6 +54,8 @@ cd publish
 ```
 
 - 程序以自身所在目录为内容根目录，可在任意工作目录启动（无需先 `cd publish`；`appsettings.json`、`wwwroot/`、`external/`、`logs/`、`Seed/` 均相对 exe 目录解析）。
+
+**首次运行说明（自解压）**：单文件 exe 内嵌了网页资源（`wwwroot/`）、静态资源清单、`Seed/` 与默认 `appsettings.json`。首次运行（或升级换用新版 exe 后的首次运行）会把它们解压到 exe 所在目录，并写入 `payload.stamp`（记录内嵌内容的 SHA-256）。之后每次启动校验 `payload.stamp` 与静态资源清单存在且一致即跳过解压、不重复写盘；升级后内容哈希变化时会清理旧 `wwwroot/` 并重新解压；目录中已存在的 `appsettings.json` 不会被覆盖（保留用户修改）。解压失败时程序在控制台报错并以非零退出码结束。Windows 服务模式首次启动同样会自动解压。
 
 临时改端口可追加配置参数：
 
@@ -86,7 +92,7 @@ sc stop JetBrainsLicenseServer
 
 ## 配置
 
-`appsettings.json` 与 exe 位于同一目录：
+`appsettings.json` 与 exe 位于同一目录（首次运行自动解压出默认配置；文件已存在时升级不覆盖）：
 
 ```json
 {
@@ -151,7 +157,7 @@ external/
 3. 启动服务或直接运行 exe，程序直接复用既有 `external/`（含已生成的证书与密钥，旧激活码继续有效）。
 4. 若部署到其他目录，在 `appsettings.json` 设置 `Storage:ExternalRoot` 为原 `external/` 的绝对路径即可。
 
-升级：停止服务，覆盖发布文件（保留 `external/` 与 `logs/`），再启动服务。
+升级：停止服务，用新版 `JetBrainsLicenseServer.exe` 替换旧 exe（保留既有 `external/`、`logs/`、`appsettings.json`），再启动服务；首次启动会自动清理旧 `wwwroot/` 并重新解压新版内嵌资源。
 
 ## 端点清单
 
