@@ -16,6 +16,7 @@ JetBrains License Server 的 C# / ASP.NET Core 重构（原 Java 17 / Spring Boo
 - `JetBrainsLicenseServer.Web`：ASP.NET Core 主机 + Blazor 交互式服务端组件 + MVC 控制器。`AssemblyName=JetBrainsLicenseServer`、`RootNamespace=JetBrainsLicenseServer.Web`；`Program` 为 `public partial class Program`（供 `WebApplicationFactory` 集成测试）。
 - `JetBrainsLicenseServer.Tests`：xUnit 测试工程（引用 Core 与 Web）。
 - Web 宿主（`Program.cs`）：支持 Windows 服务与直接运行（服务宿主 ContentRoot = `AppContext.BaseDirectory`）；Serilog 写控制台与 `logs/JetBrainsLicenseServer-*.log`（按天滚动、保留 30 天）；配置节 `Kestrel` / `XBase64` / `Plugins` / `Storage`（`StoragePathResolver` 解析 external 与 Seed 根目录），环境变量 `XBASE64_DOMAIN` 覆盖 `XBase64:Domain`；启动时依次种子补齐 → 证书确保 → ja-netfilter 初始化。
+- MVC 控制器（`Controllers/`）：`LicenseServerController` 提供 `/rpc/{obtainTicket,ping,prolongTicket,releaseTicket}.action` 协议端点（不限 HTTP 方法，响应为带 SHA1withRSA 签名注释的 XML，`text/xml; charset=UTF-8`）。
 - 依赖方向：Web → Core；Core 不依赖 ASP.NET；Tests → Core（+ 必要的 Web 集成测试）。
 - 解决方案文件：`JetBrainsLicenseServer.sln`。
 
@@ -40,6 +41,7 @@ JetBrainsLicenseServer/
 │  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
 │     ├─ Program.cs                      # 宿主装配：DI、Serilog、配置、启动初始化
 │     ├─ Components/                     # App.razor、Routes.razor、Layout/、Pages/
+│     ├─ Controllers/                    # LicenseServerController（/rpc 协议端点）
 │     ├─ Properties/launchSettings.json
 │     ├─ Seed/                           # external 初始种子（随构建/发布复制到输出 Seed/）
 │     │  ├─ data/                        # product.json（20 条）、plugin.json（1009 条）
@@ -57,11 +59,11 @@ JetBrainsLicenseServer/
       ├─ Protocol/                        # LicenseServerProtocolTests
       ├─ Search/                          # SearchRankingTests
       ├─ Storage/                        # SeedBootstrapperTests、SeedAssetsTests
-      ├─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、CertTestUtil、FakePluginApiClient、RecordingLogger
-      └─ Web/                            # StoragePathResolverTests
+      ├─ TestSupport/                    # TempExternal（Seed 链接输出到 TestSeed/）、TestWebAppFactory（集成测试宿主）、CertTestUtil、FakePluginApiClient、RecordingLogger
+      └─ Web/                            # StoragePathResolverTests、LicenseServerControllerTests（/rpc 集成测试）
 ```
 
-后续任务将按设计文档补充 `Web` 下的 `Controllers/`、`wwwroot/{css,fonts,js,img}` 等目录。
+后续任务将按设计文档补充 `Web` 下的 `wwwroot/{css,fonts,js,img}` 等目录与其余控制器（LicenseCode / Data / Zip）。
 
 ## Build
 
@@ -72,6 +74,7 @@ JetBrainsLicenseServer/
 ## Test
 
 - 测试：`dotnet test JetBrainsLicenseServer.sln`（要求全绿）。
+- 集成测试：`TestSupport/TestWebAppFactory`（`WebApplicationFactory<Program>`）通过 `Storage:ExternalRoot` 指向临时目录、`Storage:SeedRoot` 指向 `TestSeed`，测试结束后清理临时目录。
 - 迭代期间只跑受影响范围测试；交付前对最终状态跑一次全量 build + test。
 
 ## Conventions
@@ -92,6 +95,6 @@ JetBrainsLicenseServer/
 | --- | --- |
 | Core | `Microsoft.Extensions.Logging.Abstractions` 10.0.16（日志抽象） |
 | Web | 项目引用 Core；`Serilog.AspNetCore` 10.0.0、`Serilog.Sinks.Console` 6.1.2、`Serilog.Sinks.File` 8.0.0、`Microsoft.Extensions.Hosting.WindowsServices` 10.0.16 |
-| Tests | 项目引用 Core、Web；`xunit` 2.9.3、`xunit.runner.visualstudio` 3.1.4、`Microsoft.NET.Test.Sdk` 17.14.1、`coverlet.collector` 6.0.4 |
+| Tests | 项目引用 Core、Web；`xunit` 2.9.3、`xunit.runner.visualstudio` 3.1.4、`Microsoft.NET.Test.Sdk` 17.14.1、`coverlet.collector` 6.0.4、`Microsoft.AspNetCore.Mvc.Testing` 10.0.16 |
 
 包源由根目录 `NuGet.config` 固定为 nuget.org。
