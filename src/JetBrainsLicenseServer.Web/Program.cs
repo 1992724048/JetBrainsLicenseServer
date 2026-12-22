@@ -1,25 +1,86 @@
+using JetBrainsLicenseServer.Core.Agent;
+using JetBrainsLicenseServer.Core.Certificates;
+using JetBrainsLicenseServer.Core.Data;
+using JetBrainsLicenseServer.Core.Licensing;
+using JetBrainsLicenseServer.Core.Storage;
 using JetBrainsLicenseServer.Web.Components;
+using JetBrainsLicenseServer.Web.Services;
+using Microsoft.Extensions.Hosting.WindowsServices;
+using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+const string ServiceName = "JetBrainsLicenseServer";
+const string DefaultXBase64Domain = "BlueSky.cc";
+const string XBase64DomainVariableName = "XBASE64_DOMAIN";
 
-// Add services to the container.
+var webApplicationOptions = new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
+};
+var builder = WebApplication.CreateBuilder(webApplicationOptions);
+
+builder.Services.AddWindowsService(serviceOptions => serviceOptions.ServiceName = ServiceName);
+builder.Services.AddSerilog(loggerConfiguration => loggerConfiguration
+    .WriteTo.Console()
+    .WriteTo.File(
+        Path.Combine(AppContext.BaseDirectory, "logs", "JetBrainsLicenseServer-.log"),
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 30));
+
+var xbase64DomainOverride = Environment.GetEnvironmentVariable(XBase64DomainVariableName);
+if (!string.IsNullOrWhiteSpace(xbase64DomainOverride))
+{
+    builder.Configuration["XBase64:Domain"] = xbase64DomainOverride;
+}
+
+var xbase64Domain = builder.Configuration["XBase64:Domain"] ?? DefaultXBase64Domain;
+
+var paths = new ExternalPaths(StoragePathResolver.ResolveExternalRoot(
+    builder.Configuration["Storage:ExternalRoot"],
+    AppContext.BaseDirectory));
+var seedRoot = StoragePathResolver.ResolveSeedRoot(
+    builder.Configuration["Storage:SeedRoot"],
+    AppContext.BaseDirectory);
+var pluginRefreshOptions = builder.Configuration.GetSection("Plugins").Get<PluginRefreshOptions>()
+    ?? new PluginRefreshOptions();
+
+builder.Services.AddSingleton(paths);
+builder.Services.AddSingleton<ProductCatalog>();
+builder.Services.AddSingleton<PluginCatalog>();
+builder.Services.AddSingleton<CertificateService>();
+builder.Services.AddSingleton<LicenseCodeGenerator>();
+builder.Services.AddSingleton<LicenseCodeService>();
+builder.Services.AddSingleton(pluginRefreshOptions);
+builder.Services.AddHttpClient<IPluginApiClient, PluginApiClient>((serviceProvider, client) =>
+{
+    var refreshOptions = serviceProvider.GetRequiredService<PluginRefreshOptions>();
+    client.Timeout = TimeSpan.FromMilliseconds(Math.Max(1, refreshOptions.TimeoutMs));
+});
+builder.Services.AddSingleton<PluginRefreshService>();
+builder.Services.AddSingleton(serviceProvider => new JaNetfilterPackager(
+    serviceProvider.GetRequiredService<ExternalPaths>(),
+    serviceProvider.GetRequiredService<CertificateService>(),
+    xbase64Domain,
+    serviceProvider.GetRequiredService<ILogger<JaNetfilterPackager>>()));
+
+builder.Services.AddControllers();
+builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy
+    .AllowAnyOrigin()
+    .AllowAnyMethod()
+    .AllowAnyHeader()));
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
-}
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+SeedBootstrapper.EnsureSeeded(paths, seedRoot);
+app.Services.GetRequiredService<CertificateService>().EnsureCertificates();
+app.Services.GetRequiredService<JaNetfilterPackager>().EnsureInitialized();
 
+app.UseCors();
 app.UseAntiforgery();
 
+app.MapControllers();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
