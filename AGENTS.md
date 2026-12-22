@@ -17,6 +17,7 @@ JetBrains License Server 的 C# / ASP.NET Core 重构（原 Java 17 / Spring Boo
 - `JetBrainsLicenseServer.Tests`：xUnit 测试工程（引用 Core 与 Web）。
 - Web 宿主（`Program.cs`）：支持 Windows 服务与直接运行（服务宿主 ContentRoot = `AppContext.BaseDirectory`）；支持 `--install` / `--uninstall` 服务安装与卸载命令（`WindowsServiceInstaller`，早于 Web 宿主构建执行并返回退出码：需管理员权限，经 `sc.exe` 创建 / 停止并删除，已存在或不存在时给出幂等提示）；Serilog 写控制台与 `logs/JetBrainsLicenseServer-*.log`（按天滚动、保留 30 天）；配置节 `Kestrel` / `XBase64` / `Plugins` / `Storage`（`StoragePathResolver` 解析 external 与 Seed 根目录），环境变量 `XBASE64_DOMAIN` 覆盖 `XBase64:Domain`；启动时依次种子补齐 → 证书确保 → ja-netfilter 初始化；后台服务 `PluginRefreshWorker` 在 `Plugins:RefreshEnabled=true` 时启动即刷新一次，之后每日本地 12:00 刷新插件缓存。
 - MVC 控制器（`Controllers/`）：`LicenseServerController` 提供 `/rpc/{obtainTicket,ping,prolongTicket,releaseTicket}.action` 协议端点（不限 HTTP 方法，响应为带 SHA1withRSA 签名注释的 XML，`text/xml; charset=UTF-8`）；`LicenseCodeController` 与 `DataController` 提供激活码生成（`/license-code/generate` GET/POST、`/api/generateLicense`、`/api/generatePluginLicense`，响应 `text/plain; charset=UTF-8`，必填参数缺失或日期非 `yyyy-MM-dd` 返回 400）与数据接口（`/api/products`、`/api/plugins`、`/api/downloadAgent` 302 → `/ja-netfilter`）；`ZipController` 提供 `/ja-netfilter` 附件下载。
+- WebUI 地基（Bun 当前线上新版风格，前端零外链）：设计 token 在 `wwwroot/css/tokens.css`（浅色 `:root` / 深色 `html[data-theme="dark"]`，设计 §8.1 全表）；全局基础样式（@font-face、排版、按钮 / 卡片 / 切角 / 页头页脚）在 `wwwroot/css/app.css`；字体为本地 woff2（`wwwroot/fonts/`：Archivo 变量字、Martian Mono 等宽）；`wwwroot/js/interop.js` 暴露 `window.jls`（`copyText`、`getPref`/`setPref`、`initTheme`/`toggleTheme`、`focusSelector`）。`App.razor` 在 `<head>` 引 tokens.css / app.css / interop.js 并内联 `jls.initTheme()` 防主题闪烁；`Routes` / `HeadOutlet` 全局 `InteractiveServer`；`Layout/MainLayout.razor` 为布局壳（sticky Header：品牌 + 首页 / 产品 / 插件 / 赞助导航 + 主题切换 + 窄屏折叠菜单；`@Body`；深色 Footer `#0D0A0C`），`Layout/ThemeToggle.razor` 为深浅主题切换按钮。主题默认跟随系统，localStorage 键 `theme`。
 - 依赖方向：Web → Core；Core 不依赖 ASP.NET；Tests → Core（+ 必要的 Web 集成测试）。
 - 解决方案文件：`JetBrainsLicenseServer.sln`。
 
@@ -40,7 +41,9 @@ JetBrainsLicenseServer/
 │  │  └─ Storage/                        # ExternalPaths.cs、SeedBootstrapper.cs
 │  └─ JetBrainsLicenseServer.Web/        # ASP.NET Core 主机 + Blazor Web App
 │     ├─ Program.cs                      # 宿主装配：DI、Serilog、配置、启动初始化
-│     ├─ Components/                     # App.razor、Routes.razor、Layout/、Pages/
+│     ├─ Components/                     # App.razor、Routes.razor、_Imports.razor
+│     │  ├─ Layout/                      # MainLayout.razor（布局壳）、ThemeToggle.razor（主题切换）
+│     │  └─ Pages/                       # Home.razor（占位首页；产品 / 插件 / 赞助页与弹窗待后续任务）
 │     ├─ Controllers/                    # LicenseServerController（/rpc 协议端点）、LicenseCodeController、DataController、ZipController、LicenseCodeEndpointHelper
 │     ├─ Properties/launchSettings.json
 │     ├─ Seed/                           # external 初始种子（随构建/发布复制到输出 Seed/）
@@ -50,6 +53,9 @@ JetBrainsLicenseServer/
 │     ├─ Services/                       # StoragePathResolver.cs、PluginRefreshWorker.cs（后台插件刷新）、WindowsServiceInstaller.cs（服务安装 / 卸载命令）
 │     ├─ appsettings.json
 │     └─ wwwroot/
+│        ├─ css/                         # tokens.css（设计 token 浅 / 深全表）、app.css（全局基础样式）
+│        ├─ fonts/                       # archivo-latin.woff2、martian-mono-latin.woff2（本地字体，无外链）
+│        └─ js/                          # interop.js（window.jls 互操作 API）
 └─ tests/
    └─ JetBrainsLicenseServer.Tests/      # xUnit 测试
       ├─ Agent/                           # JaNetfilterPackagerTests
@@ -63,7 +69,7 @@ JetBrainsLicenseServer/
       └─ Web/                            # StoragePathResolverTests、LicenseServerControllerTests（/rpc 集成测试）、LicenseEndpointsTests（激活码 / 数据 / 下载集成测试）、PluginRefreshWorkerTests（后台刷新调度单测）、WindowsServiceInstallerTests
 ```
 
-后续任务将按设计文档补充 `Web` 下的 `wwwroot/{css,fonts,js,img}` 等目录与 Blazor 页面。
+后续任务将按设计文档补充产品 / 插件 / 赞助页面、弹窗与 `wwwroot/img` 等资源。
 
 ## Build
 

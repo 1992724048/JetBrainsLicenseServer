@@ -1,9 +1,75 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<div class="site-shell">
+    <header class="site-header">
+        <div class="container site-header-inner">
+            <a class="brand" href="/" aria-label="JetBrains 激活助手 首页">
+                <span class="brand-mark" aria-hidden="true"></span>
+                <span>JetBrains 激活助手</span>
+            </a>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+            <nav id="site-nav" class="site-nav@(_menuOpen ? " is-open" : string.Empty)" aria-label="主导航" @onclick="CloseMenu">
+                <NavLink href="/" Match="NavLinkMatch.All">首页</NavLink>
+                <NavLink href="/products">产品</NavLink>
+                <NavLink href="/plugins">插件</NavLink>
+                <NavLink href="/sponsor">赞助</NavLink>
+            </nav>
+
+            <div class="header-actions">
+                <ThemeToggle />
+                <button type="button"
+                        class="icon-btn nav-toggle"
+                        aria-label="@(_menuOpen ? "关闭导航菜单" : "打开导航菜单")"
+                        aria-expanded="@(_menuOpen ? "true" : "false")"
+                        aria-controls="site-nav"
+                        @onclick="ToggleMenu">
+                    @if (_menuOpen)
+                    {
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                            <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                            <path d="M4 7h16M4 12h16M4 17h16" />
+                        </svg>
+                    }
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="site-main">
+        @Body
+    </main>
+
+    <footer class="site-footer">
+        <div class="container site-footer-inner">
+            <div class="site-footer-brand">
+                <a class="brand" href="/">
+                    <span class="brand-mark" aria-hidden="true"></span>
+                    <span>JetBrains 激活助手</span>
+                </a>
+                <p class="site-footer-note">本站使用的工具来源于互联网，仅供学习交流使用，请勿用于商业用途。</p>
+            </div>
+
+            <nav class="site-footer-nav" aria-label="页脚导航">
+                <NavLink href="/" Match="NavLinkMatch.All">首页</NavLink>
+                <NavLink href="/products">产品</NavLink>
+                <NavLink href="/plugins">插件</NavLink>
+                <NavLink href="/sponsor">赞助</NavLink>
+            </nav>
+
+            <p class="site-footer-meta">© 2026 JetBrains License Server</p>
+        </div>
+    </footer>
 </div>
+
+@code {
+    private bool _menuOpen;
+
+    private void ToggleMenu() => _menuOpen = !_menuOpen;
+
+    private void CloseMenu() => _menuOpen = false;
+}

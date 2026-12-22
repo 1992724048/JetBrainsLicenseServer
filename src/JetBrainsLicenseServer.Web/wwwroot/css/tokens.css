@@ -1,0 +1,79 @@
+/* 设计 token — Bun 当前线上新版（设计 §8.1）；浅色为默认，深色由 html[data-theme="dark"] 覆盖 */
+
+:root {
+    color-scheme: light;
+
+    --canvas: #FFFFFF;
+    --subtle: #F6F6F6;
+    --line: #E2E2E2;
+    --rule: #181818;
+    --fg: #0A0A0A;
+    --fg-muted: #525252;
+    --fg-faint: #707070;
+    --accent: #FF1F8F;
+    --accent-strong: #D60066;
+    --accent-soft: #FFEBF5;
+    --slab: #0C0C0C;
+    --code-bg: #F6F6F6;
+    --code-fg: #0A0A0A;
+    --success: #009150;
+    --warning: #C27803;
+    --danger: #D61F2D;
+    --info: #1450DC;
+    --signal: #FFD60A;
+
+    --on-accent: #0A0A0A;
+    --on-slab: #F0F0F0;
+    --footer-bg: #0D0A0C;
+    --footer-fg: #EAEAE8;
+    --footer-muted: #A8A8A5;
+
+    --cut: 10px;
+    --cut-sm: 7px;
+    --cut-lg: 12px;
+    --cut-modal: 14px;
+
+    --radius-2: 2px;
+    --radius-3: 3px;
+    --radius-4: 4px;
+    --radius-6: 6px;
+    --radius-8: 8px;
+    --radius-12: 12px;
+    --radius-16: 16px;
+
+    --container: 1216px;
+    --header-height: 64px;
+    --section-gap: 64px;
+    --section-gap-lg: 112px;
+
+    --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+    --font-sans: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-mono: "Martian Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    --duration-fast: 150ms;
+    --duration-base: 200ms;
+    --duration-slow: 300ms;
+    --ease-out: ease-out;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --canvas: #0D0A0C;
+    --subtle: #171316;
+    --line: #28282B;
+    --rule: #3E3E42;
+    --fg: #EAEAE8;
+    --fg-muted: #A8A8A5;
+    --fg-faint: #80807E;
+    --accent: #FF2E97;
+    --accent-strong: #FF5CB0;
+    --accent-soft: #280016;
+    --slab: #1E1E21;
+    --code-bg: #0E0E0E;
+    --code-fg: #F0F0F0;
+    --success: #28DC82;
+    --warning: #F5B43C;
+    --danger: #FF5A5A;
+    --info: #78AAFF;
+}

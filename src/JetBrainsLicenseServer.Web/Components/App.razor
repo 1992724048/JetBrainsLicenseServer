@@ -1,20 +1,21 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <ResourcePreloader />
-    <link rel="stylesheet" href="@Assets["app.css"]" />
-    <link rel="stylesheet" href="@Assets["JetBrainsLicenseServer.Web.styles.css"]" />
+    <link rel="stylesheet" href="@Assets["css/tokens.css"]" />
+    <link rel="stylesheet" href="@Assets["css/app.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="InteractiveServer" />
+    <script src="@Assets["js/interop.js"]"></script>
+    <script>window.jls && window.jls.initTheme();</script>
 </head>
 
 <body>
     <Routes @rendermode="InteractiveServer" />
-    <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
