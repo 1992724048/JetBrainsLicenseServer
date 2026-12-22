@@ -1,0 +1,10 @@
+docs/superpowers/
+.superpowers/
+.slim/
+.temp/
+bin/
+obj/
+logs/
+publish/
+.vs/
+*.user
