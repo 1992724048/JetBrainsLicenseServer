@@ -1,0 +1,437 @@
+/* 首页与配置弹窗样式（Bun 当前线上新版；颜色取自 tokens.css，设计明确给出的字面色除外） */
+
+.home {
+    display: grid;
+    gap: var(--section-gap);
+}
+
+/* 首页 Hero */
+
+.home-hero {
+    display: grid;
+    gap: 1.25rem;
+    justify-items: start;
+}
+
+.home-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.home-hero-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: var(--canvas);
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+}
+
+/* 首页卡片 */
+
+.home-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+    padding: 1.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: var(--canvas);
+}
+
+.home-card-head {
+    display: grid;
+    gap: 0.5rem;
+    justify-items: start;
+}
+
+.home-card-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 78%;
+    font-size: 1.625rem;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+
+.home-card-desc {
+    max-width: 46ch;
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+/* 当前配置卡 */
+
+.home-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.home-config-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+}
+
+.home-config-list {
+    display: grid;
+    margin: 0;
+    border-top: 1px solid var(--line);
+}
+
+.home-config-item {
+    display: grid;
+    gap: 0.25rem;
+    padding-block: 0.875rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.home-config-item:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.home-config-item dt {
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.home-config-item dd {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.home-config-empty {
+    display: grid;
+    gap: 0.375rem;
+    padding: 1rem;
+    border-left: 3px solid var(--accent);
+    background: var(--subtle);
+}
+
+.home-config-status {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.home-config-hint {
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+/* 步骤列表 */
+
+.home-steps {
+    display: grid;
+    gap: 0.875rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.home-step {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.home-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: var(--subtle);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.home-step-text {
+    display: grid;
+    gap: 0.625rem;
+    min-width: 0;
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.home-agent-note {
+    color: var(--fg-faint);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.home-agent-download {
+    align-self: flex-start;
+}
+
+/* 激活方式 */
+
+.home-ways {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.home-section-head {
+    display: grid;
+    gap: 0.5rem;
+    justify-items: start;
+}
+
+.home-section-title {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-stretch: 75%;
+    font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.025em;
+}
+
+.home-ways-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+}
+
+.home-way-card .home-card-title {
+    font-size: 1.75rem;
+}
+
+.home-way-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: auto;
+}
+
+.home-server {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+}
+
+.home-server-label {
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.home-server-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.5rem;
+}
+
+.home-server-url {
+    display: inline-flex;
+    flex: 1 1 14rem;
+    align-items: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: var(--subtle);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+/* 亮粉收尾区块（设计 §8.1 / §8.4：固定 #FF1F8F 底、黑字，不随深浅主题变化） */
+
+.home-closing {
+    margin-bottom: calc(var(--section-gap) * -1);
+    padding-block: 4.5rem;
+    background: #FF1F8F;
+    color: #0A0A0A;
+}
+
+.home-closing-inner {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+}
+
+.home-closing .eyebrow {
+    color: #0A0A0A;
+}
+
+.home-closing .eyebrow::before {
+    background: #0A0A0A;
+}
+
+.home-closing-title {
+    max-width: 18ch;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-stretch: 70%;
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+}
+
+.home-closing-text {
+    max-width: 48ch;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+}
+
+.home-closing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.home-closing .btn {
+    --btn-bg: #0A0A0A;
+    color: #FFFFFF;
+}
+
+.home-closing .btn:hover {
+    color: #0A0A0A;
+}
+
+.home-closing .btn:hover::before {
+    background: #FFFFFF;
+}
+
+.home-closing :focus-visible {
+    outline-color: #0A0A0A;
+}
+
+/* 配置弹窗 */
+
+.config-form {
+    display: grid;
+    gap: 1.125rem;
+}
+
+.config-intro {
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.form-field {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.form-label {
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.form-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: var(--canvas);
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1.4;
+    transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.form-input::placeholder {
+    color: var(--fg-faint);
+    opacity: 1;
+}
+
+.form-input:hover {
+    border-color: var(--fg-faint);
+}
+
+.form-input:focus {
+    border-color: var(--accent);
+}
+
+.form-input:disabled {
+    background: var(--subtle);
+    color: var(--fg-muted);
+}
+
+.form-error {
+    padding: 0.625rem 0.75rem;
+    border-left: 3px solid var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.config-submit {
+    width: 100%;
+}
+
+@media (max-width: 980px) {
+    .home-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .home {
+        gap: 2.5rem;
+    }
+
+    .home-ways-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .home-card {
+        padding: 1.25rem;
+    }
+
+    .home-closing {
+        margin-bottom: -2.5rem;
+        padding-block: 3rem;
+    }
+}

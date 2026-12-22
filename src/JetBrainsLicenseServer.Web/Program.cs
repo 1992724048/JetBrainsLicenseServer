@@ -75,6 +75,7 @@ builder.Services.AddSingleton(serviceProvider => new JaNetfilterPackager(
     serviceProvider.GetRequiredService<CertificateService>(),
     xbase64Domain,
     serviceProvider.GetRequiredService<ILogger<JaNetfilterPackager>>()));
+builder.Services.AddScoped<UserPreferences>();
 
 builder.Services.AddControllers();
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy

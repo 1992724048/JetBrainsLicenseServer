@@ -1,0 +1,118 @@
+@inject UserPreferences UserPreferences
+
+<Modal Title="初始配置"
+       Eyebrow="Configuration"
+       IsOpen="IsOpen"
+       OnClose="CloseAsync">
+    <form class="config-form" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+        <p class="config-intro">许可证名称与被许可人将用于生成激活码，并保存在当前浏览器中。两项均为必填。</p>
+
+        <div class="form-field">
+            <label class="form-label" for="@LicenseFieldId">许可证名称</label>
+            <input id="@LicenseFieldId"
+                   class="form-input"
+                   type="text"
+                   placeholder="请输入许可证名称"
+                   maxlength="200"
+                   autocomplete="off"
+                   required
+                   disabled="@_saving"
+                   @bind="_licenseName"
+                   @bind:event="oninput" />
+        </div>
+
+        <div class="form-field">
+            <label class="form-label" for="@AssigneeFieldId">被许可人</label>
+            <input id="@AssigneeFieldId"
+                   class="form-input"
+                   type="text"
+                   placeholder="请输入被许可人姓名"
+                   maxlength="200"
+                   autocomplete="off"
+                   required
+                   disabled="@_saving"
+                   @bind="_assigneeName"
+                   @bind:event="oninput" />
+        </div>
+
+        @if (_errorMessage is not null)
+        {
+            <p class="form-error" role="alert">@_errorMessage</p>
+        }
+
+        <button type="submit" class="btn config-submit" disabled="@(!CanSave)">@SubmitLabel</button>
+    </form>
+</Modal>
+
+@code {
+    private readonly string _fieldPrefix = $"config-{Guid.NewGuid():N}";
+
+    private string _licenseName = string.Empty;
+    private string _assigneeName = string.Empty;
+    private string? _errorMessage;
+    private bool _saving;
+    private bool _wasOpen;
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public UserConfig Config { get; set; } = new(string.Empty, string.Empty);
+
+    [Parameter, EditorRequired]
+    public EventCallback<UserConfig> OnSaved { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    private string LicenseFieldId => $"{_fieldPrefix}-license";
+
+    private string AssigneeFieldId => $"{_fieldPrefix}-assignee";
+
+    private bool CanSave => !_saving
+        && !string.IsNullOrWhiteSpace(_licenseName)
+        && !string.IsNullOrWhiteSpace(_assigneeName);
+
+    private string SubmitLabel => _saving ? "保存中…" : "保存配置";
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _licenseName = Config.LicenseName;
+            _assigneeName = Config.AssigneeName;
+            _errorMessage = null;
+        }
+
+        _wasOpen = IsOpen;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanSave)
+        {
+            return;
+        }
+
+        var licenseName = _licenseName.Trim();
+        var assigneeName = _assigneeName.Trim();
+
+        _saving = true;
+        _errorMessage = null;
+        try
+        {
+            await UserPreferences.SaveAsync(licenseName, assigneeName);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        {
+            _saving = false;
+            _errorMessage = "保存失败，请确认浏览器允许使用本地存储后重试。";
+            return;
+        }
+
+        _saving = false;
+        await OnSaved.InvokeAsync(new UserConfig(licenseName, assigneeName));
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

@@ -1,9 +1,229 @@
 ﻿@page "/"
+@inject UserPreferences UserPreferences
+@inject NavigationManager NavigationManager
 
 <PageTitle>首页 · JetBrains 激活助手</PageTitle>
 
-<section class="container hero">
-    <p class="eyebrow">JetBrains License Server</p>
-    <h1 class="display">欢迎使用 JetBrains 激活助手</h1>
-    <p class="lead">为您提供便捷的 JetBrains 产品激活解决方案，支持激活码和许可证服务器两种激活方式。</p>
+<div class="home">
+    <section class="container home-hero">
+        <p class="eyebrow">JetBrains License Server</p>
+        <h1 class="display">欢迎使用 JetBrains 激活助手</h1>
+        <p class="lead">为您提供便捷的 JetBrains 产品激活解决方案，支持激活码和许可证服务器两种激活方式。</p>
+        <ul class="home-hero-meta" aria-label="功能概览">
+            <li class="home-hero-chip">激活码生成</li>
+            <li class="home-hero-chip">许可证服务器</li>
+            <li class="home-hero-chip">ja-netfilter 工具包</li>
+        </ul>
+    </section>
+
+    <section class="container home-overview" aria-label="当前配置与必备工具">
+        <article class="home-card home-config-card" aria-labelledby="home-config-title">
+            <header class="home-card-head">
+                <p class="eyebrow">01 / Config</p>
+                <div class="home-config-head">
+                    <h2 id="home-config-title" class="home-card-title">当前配置</h2>
+                    <button type="button" class="btn btn-secondary" @onclick="OpenConfigDialog">修改配置</button>
+                </div>
+            </header>
+
+            @if (_config.IsConfigured)
+            {
+                <dl class="home-config-list">
+                    <div class="home-config-item">
+                        <dt>许可证名称</dt>
+                        <dd>@_config.LicenseName</dd>
+                    </div>
+                    <div class="home-config-item">
+                        <dt>被许可人</dt>
+                        <dd>@_config.AssigneeName</dd>
+                    </div>
+                </dl>
+            }
+            else
+            {
+                <div class="home-config-empty">
+                    <p class="home-config-status">未配置</p>
+                    <p class="home-config-hint">请填写许可证名称与被许可人，生成的激活码将使用这些信息。</p>
+                </div>
+            }
+        </article>
+
+        <article class="home-card home-agent-card" aria-labelledby="home-agent-title">
+            <header class="home-card-head">
+                <p class="eyebrow">02 / Toolkit</p>
+                <h2 id="home-agent-title" class="home-card-title">ja-netfilter 代理工具</h2>
+                <p class="home-card-desc">激活前必须先下载并配置 ja-netfilter 代理工具。</p>
+            </header>
+
+            <ol class="home-steps">
+                <li class="home-step">
+                    <span class="home-step-num" aria-hidden="true">1</span>
+                    <div class="home-step-text">
+                        <p>下载并解压 ja-netfilter 工具包</p>
+                    </div>
+                </li>
+                <li class="home-step">
+                    <span class="home-step-num" aria-hidden="true">2</span>
+                    <div class="home-step-text">
+                        <p>在 IDE 的 VM options 中添加以下配置：</p>
+                        <CodeBlock Title="VM options" Code="@JavaAgentOptions" />
+                    </div>
+                </li>
+                <li class="home-step">
+                    <span class="home-step-num" aria-hidden="true">3</span>
+                    <div class="home-step-text">
+                        <p>重启 IDE 后即可使用激活功能</p>
+                    </div>
+                </li>
+            </ol>
+
+            <p class="home-agent-note">请将参数中的「插件解压路径」替换为 ja-netfilter 的实际解压目录。</p>
+
+            <a class="btn home-agent-download" href="/ja-netfilter" download data-enhance-nav="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" />
+                </svg>
+                下载 ja-netfilter
+            </a>
+        </article>
+    </section>
+
+    <section class="container home-ways" aria-labelledby="home-ways-title">
+        <header class="home-section-head">
+            <p class="eyebrow">03 / Activation</p>
+            <h2 id="home-ways-title" class="home-section-title">两种激活方式</h2>
+        </header>
+
+        <div class="home-ways-grid">
+            <article class="home-card home-way-card" aria-labelledby="home-way-code-title">
+                <header class="home-card-head">
+                    <h3 id="home-way-code-title" class="home-card-title">激活码激活</h3>
+                    <p class="home-card-desc">生成产品激活码，直接在软件中离线激活。</p>
+                </header>
+
+                <ol class="home-steps">
+                    <li class="home-step">
+                        <span class="home-step-num" aria-hidden="true">1</span>
+                        <div class="home-step-text">
+                            <p>选择需要激活的产品或插件</p>
+                        </div>
+                    </li>
+                    <li class="home-step">
+                        <span class="home-step-num" aria-hidden="true">2</span>
+                        <div class="home-step-text">
+                            <p>设置许可证到期时间</p>
+                        </div>
+                    </li>
+                    <li class="home-step">
+                        <span class="home-step-num" aria-hidden="true">3</span>
+                        <div class="home-step-text">
+                            <p>生成激活码并在软件中输入</p>
+                        </div>
+                    </li>
+                </ol>
+
+                <div class="home-way-actions">
+                    <a class="btn" href="/products">激活产品</a>
+                    <a class="btn btn-secondary" href="/plugins">激活插件</a>
+                </div>
+            </article>
+
+            <article class="home-card home-way-card" aria-labelledby="home-way-server-title">
+                <header class="home-card-head">
+                    <h3 id="home-way-server-title" class="home-card-title">服务器激活</h3>
+                    <p class="home-card-desc">配置许可证服务器地址，启动软件后自动获取许可证。</p>
+                </header>
+
+                <ol class="home-steps">
+                    <li class="home-step">
+                        <span class="home-step-num" aria-hidden="true">1</span>
+                        <div class="home-step-text">
+                            <p>下载并配置 ja-netfilter 代理</p>
+                        </div>
+                    </li>
+                    <li class="home-step">
+                        <span class="home-step-num" aria-hidden="true">2</span>
+                        <div class="home-step-text">
+                            <p>在软件中配置许可证服务器地址</p>
+                        </div>
+                    </li>
+                    <li class="home-step">
+                        <span class="home-step-num" aria-hidden="true">3</span>
+                        <div class="home-step-text">
+                            <p>启动软件自动获取许可证</p>
+                        </div>
+                    </li>
+                </ol>
+
+                <div class="home-server">
+                    <p class="home-server-label">许可证服务器地址</p>
+                    <div class="home-server-row">
+                        <span class="home-server-url">@ServerAddress</span>
+                        <CopyButton Text="@ServerAddress" />
+                    </div>
+                </div>
+            </article>
+        </div>
+    </section>
+</div>
+
+<section class="home-closing" aria-labelledby="home-closing-title">
+    <div class="container home-closing-inner">
+        <p class="eyebrow">Ready</p>
+        <h2 id="home-closing-title" class="home-closing-title">选择激活方式，立即开始</h2>
+        <p class="home-closing-text">激活码离线激活或许可证服务器统一激活，配合 ja-netfilter 代理工具，几步即可完成。</p>
+        <div class="home-closing-actions">
+            <a class="btn" href="/products">前往产品页</a>
+            <a class="btn" href="/plugins">前往插件页</a>
+        </div>
+    </div>
 </section>
+
+<ConfigDialog IsOpen="_configDialogOpen"
+              Config="_config"
+              OnSaved="HandleConfigSaved"
+              OnClose="CloseConfigDialog" />
+
+@code {
+    private const string JavaAgentOptions = """
+        -javaagent:插件解压路径\ja-netfilter\ja-netfilter.jar
+        --add-opens=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED
+        --add-opens=java.base/jdk.internal.org.objectweb.asm.tree=ALL-UNNAMED
+        """;
+
+    private UserConfig _config = new(string.Empty, string.Empty);
+    private bool _configDialogOpen;
+
+    private string ServerAddress => NavigationManager.BaseUri;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _config = await UserPreferences.GetAsync();
+        }
+        catch (JSException)
+        {
+            // 电路断开等 JS 不可用场景：按未配置处理，不中断首屏渲染
+            _config = new UserConfig(string.Empty, string.Empty);
+        }
+
+        _configDialogOpen = !_config.IsConfigured;
+        StateHasChanged();
+    }
+
+    private void OpenConfigDialog() => _configDialogOpen = true;
+
+    private void CloseConfigDialog() => _configDialogOpen = false;
+
+    private void HandleConfigSaved(UserConfig config)
+    {
+        _config = config;
+        _configDialogOpen = false;
+    }
+}
