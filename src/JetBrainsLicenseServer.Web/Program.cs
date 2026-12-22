@@ -12,6 +12,18 @@ const string ServiceName = "JetBrainsLicenseServer";
 const string DefaultXBase64Domain = "BlueSky.cc";
 const string XBase64DomainVariableName = "XBASE64_DOMAIN";
 
+if (args.Any(arg => string.Equals(arg, "--install", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(arg, "--uninstall", StringComparison.OrdinalIgnoreCase)))
+{
+    if (!OperatingSystem.IsWindows())
+    {
+        Console.Error.WriteLine("Windows 服务命令仅支持在 Windows 上运行。");
+        return 1;
+    }
+
+    return WindowsServiceInstaller.Run(args);
+}
+
 var webApplicationOptions = new WebApplicationOptions
 {
     Args = args,
@@ -87,5 +99,7 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+return 0;
 
 public partial class Program;
