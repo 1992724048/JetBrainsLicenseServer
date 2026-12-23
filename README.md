@@ -3,6 +3,7 @@
 ReSharper 及其他 IDE 破解工具: [github](https://github.com/1992724048/JetBrainsShellPatch/tree/master) \
 如何使用请查看：[blog](https://issuimo.com/2026/10/27/resharper-patch/)
 
+---
 JetBrains 系列产品许可证服务器（.NET 10 / ASP.NET Core 10 + Blazor Web App），由原 Java 17 / Spring Boot 版重构为无窗口的 Windows 服务应用。
 
 - 保留原版除 JRebel 外的全部 HTTP 功能、协议与 `external/` 数据兼容，旧激活码与既有密钥可继续使用。
